@@ -1,6 +1,6 @@
 {
   "name": "@wilshi/dsh-agent-deck",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "acceptanceRev": "20261209",
   "type": "module",
   "description": "Unified control plane for local coding agents (Claude Code, Codex, Kimi, any ACP agent) inside DeepSeek Harness: threads, worktrees, approvals, diff review, commit/push/PR.",
