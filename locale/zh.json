@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent Deck",
+    "description": "本机 coding agent 统一控制台：多 agent 线程、worktree 隔离、审批、diff 审阅与一键 commit/push/PR。",
+    "detail": "docs/DETAIL.md"
+  }
+}

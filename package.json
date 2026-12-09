@@ -1,0 +1,104 @@
+{
+  "name": "@wilshi/dsh-agent-deck",
+  "version": "0.1.1",
+  "acceptanceRev": "20261209",
+  "type": "module",
+  "description": "Unified control plane for local coding agents (Claude Code, Codex, Kimi, any ACP agent) inside DeepSeek Harness: threads, worktrees, approvals, diff review, commit/push/PR.",
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "coding-agent",
+    "acp",
+    "claude-code",
+    "codex",
+    "worktree",
+    "developer-tools"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/host-v26/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/host/**",
+    "src/host-v3/**",
+    "src/host-v4/**",
+    "src/host-v5/**",
+    "src/host-v6/**",
+    "src/host-v7/**",
+    "src/host-v8/**",
+    "src/host-v9/**",
+    "src/host-v10/**",
+    "src/host-v11/**",
+    "src/host-v12/**",
+    "src/host-v13/**",
+    "src/host-v14/**",
+    "src/host-v15/**",
+    "src/host-v16/**",
+    "src/host-v17/**",
+    "src/host-v18/**",
+    "src/host-v19/**",
+    "src/host-v20/**",
+    "src/host-v21/**",
+    "src/host-v22/**",
+    "src/host-v23/**",
+    "src/host-v24/**",
+    "src/host-v25/**",
+    "src/host-v26/**",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs && node scripts/verify-client.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "verify:client": "node scripts/verify-client.mjs",
+    "test": "node --test tests/host/*.test.js",
+    "test:client": "node scripts/build-tests.mjs && node --test tests/.tmp/render.test.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.115.0",
+    "@agentclientprotocol/sdk": "1.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@zed-industries/codex-acp": "0.16.0",
+    "ssh2": "1.17.0",
+    "zod": "3.25.76"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-client-store": "0.2.2-rc.5",
+    "esbuild": "0.28.2",
+    "immer": "10.1.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "zustand": "4.4.7"
+  }
+}

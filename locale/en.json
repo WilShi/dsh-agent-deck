@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent Deck",
+    "description": "Unified control plane for local coding agents: threads, worktrees, approvals, diff review, and commit/push/PR.",
+    "detail": "docs/DETAIL.md"
+  }
+}

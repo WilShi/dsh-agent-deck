@@ -1,0 +1,6 @@
+# dsh bundle patch: activates dsh-agent-deck in any profile that installs this package.
+# One Host row activates both halves; the browser half is auto-discovered via dsh.client.
+- insert:
+    - id: dsh-agent-deck
+      name: "@wilshi/dsh-agent-deck"
+      config: {}

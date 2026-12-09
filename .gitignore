@@ -1,0 +1,11 @@
+node_modules/
+.agents/
+.agents-probe/
+.npm-cache/
+.npmrc
+lib/.tmp/
+research/
+acceptance-results.json
+*.log
+.DS_Store
+.npmrc-publish
