@@ -93,27 +93,27 @@ node scripts/probe-agents.mjs all   # 真实适配器探测（无需 DSH；claud
 node scripts/acceptance.mjs         # 安装后真实 agent 验收（见脚本头注释）
 ```
 
-架构与验收记录：[DESIGN.md](DESIGN.md)、[ACCEPTANCE-GUI.md](docs/ACCEPTANCE-GUI.md)、[OPTIMIZATION.md](OPTIMIZATION.md)。
+架构与验收记录：[DESIGN.md](DESIGN.md)、[ACCEPTANCE-GUI.md](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/ACCEPTANCE-GUI.md)、[OPTIMIZATION.md](OPTIMIZATION.md)。
 
 ## 截图 / Screenshots
 
 | 主控制台（三栏：线程 × 时间线 × diff） | split diff 审阅 |
 |---|---|
-| ![main](docs/acc-gui-thread.png) | ![split](docs/acc-gui-split.png) |
+| ![main](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/acc-gui-thread.png) | ![split](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/acc-gui-split.png) |
 
 | 检查点回滚（popover scope） | agent 目录（本地/全局安装） |
 |---|---|
-| ![rollback](docs/acc-select-live.png) | ![catalog](docs/acc-install-height.png) |
+| ![rollback](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/acc-select-live.png) | ![catalog](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/acc-install-height.png) |
 
 | SSH 远程执行 | 浅色主题 |
 |---|---|
-| ![ssh](docs/acc-gui-remote-exec.png) | ![light](docs/p4-light-theme.png) |
+| ![ssh](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/acc-gui-remote-exec.png) | ![light](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/p4-light-theme.png) |
 
 | 窄栏 compact composer | MCP 双向桥面板 |
 |---|---|
-| ![narrow](docs/acc-gui-narrow.png) | ![mcp](docs/p1-mcp-panel.png) |
+| ![narrow](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/acc-gui-narrow.png) | ![mcp](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/p1-mcp-panel.png) |
 
-更多验收截图见 [docs/](docs/) 与 [ACCEPTANCE-GUI.md](docs/ACCEPTANCE-GUI.md)。
+更多验收截图见 [docs/](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/) 与 [ACCEPTANCE-GUI.md](https://raw.githubusercontent.com/WilShi/dsh-agent-deck/main/docs/ACCEPTANCE-GUI.md)。
 
 ## 安装 / Install
 
