@@ -23,6 +23,12 @@ Claude Code、Codex、Kimi Code，以及任何 ACP（Agent Client Protocol）age
 | 远程访问 | 复用 DSH 远程访问能力：web 服务默认仅绑定回环，远程经 DSH 自身的 remote access 通道；deck API 对非回环请求强制校验 DSH 会话 cookie |
 | 实时同步 | SSE 事件流，多客户端同时观看同一线程 |
 
+## DSH 版本兼容
+
+`engines.dsh: >=0.1.5-rc.3 <0.3.0-0`。符号审计覆盖 0.1.5-rc.3 → 0.2.3-alpha.4；
+运行时全量实测于 0.2.2-rc.5。可选服务（MCP/凭据/clientModules/inputTriggers）缺失时自动降级。
+明细见 [docs/COMPAT.md](docs/COMPAT.md)。
+
 ## 环境要求
 
 - DSH 0.2.2-rc.5 版本线（desktop / web profile）
