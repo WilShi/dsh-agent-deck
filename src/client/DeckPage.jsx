@@ -89,8 +89,10 @@ export function DeckPage(props) {
   useEffect(() => {
     if (dialog?.kind !== 'dsh-sessions') return
     let alive = true
-    void props.searchDsh(dshQuery).then(list => { if (alive) setDshSessions(list) })
-    return () => { alive = false }
+    const timer = setTimeout(() => {
+      void props.searchDsh(dshQuery).then(list => { if (alive) setDshSessions(list) })
+    }, 250)
+    return () => { alive = false; clearTimeout(timer) }
   }, [dialog, dshQuery, props])
   useEffect(() => {
     if (!paletteOpen) return
@@ -145,14 +147,18 @@ export function DeckPage(props) {
   useEffect(() => {
     if (rightTab !== 'term' || thread === null) return
     let alive = true
+    let offset = 0
     const tick = async () => {
-      const body = await props.termRead(thread.id, term.offset)
-      if (alive && body !== null && body !== undefined) setTerm(prev => ({ text: prev.text + body.text, offset: body.offset, running: body.running }))
+      const body = await props.termRead(thread.id, offset)
+      if (body === null || body === undefined) return
+      offset = body.offset
+      if (alive && body.text !== '') setTerm(prev => ({ text: prev.text + body.text, offset: body.offset, running: body.running }))
+      else if (alive) setTerm(prev => ({ ...prev, running: body.running }))
     }
     void tick()
     const timer = setInterval(() => void tick(), 900)
     return () => { alive = false; clearInterval(timer) }
-  }, [rightTab, thread, props, term.offset])
+  }, [rightTab, thread?.id, props])
   useEffect(() => {
     if (thread === null) { setBranch(null); return }
     let alive = true

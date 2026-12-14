@@ -2703,11 +2703,14 @@ function DeckPage(props) {
   useEffect2(() => {
     if (dialog?.kind !== "dsh-sessions") return;
     let alive = true;
-    void props.searchDsh(dshQuery).then((list) => {
-      if (alive) setDshSessions(list);
-    });
+    const timer = setTimeout(() => {
+      void props.searchDsh(dshQuery).then((list) => {
+        if (alive) setDshSessions(list);
+      });
+    }, 250);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, [dialog, dshQuery, props]);
   useEffect2(() => {
@@ -2782,9 +2785,13 @@ function DeckPage(props) {
   useEffect2(() => {
     if (rightTab !== "term" || thread2 === null) return;
     let alive = true;
+    let offset = 0;
     const tick = async () => {
-      const body = await props.termRead(thread2.id, term.offset);
-      if (alive && body !== null && body !== void 0) setTerm((prev) => ({ text: prev.text + body.text, offset: body.offset, running: body.running }));
+      const body = await props.termRead(thread2.id, offset);
+      if (body === null || body === void 0) return;
+      offset = body.offset;
+      if (alive && body.text !== "") setTerm((prev) => ({ text: prev.text + body.text, offset: body.offset, running: body.running }));
+      else if (alive) setTerm((prev) => ({ ...prev, running: body.running }));
     };
     void tick();
     const timer = setInterval(() => void tick(), 900);
@@ -2792,7 +2799,7 @@ function DeckPage(props) {
       alive = false;
       clearInterval(timer);
     };
-  }, [rightTab, thread2, props, term.offset]);
+  }, [rightTab, thread2?.id, props]);
   useEffect2(() => {
     if (thread2 === null) {
       setBranch(null);
