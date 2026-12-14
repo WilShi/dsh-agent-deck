@@ -140,10 +140,18 @@ export function DeckPage(props) {
       else if (combo === bind('toggleRight')) { event.preventDefault(); props.setRightOpen(!rightOpen) }
       else if (combo === bind('toggleLeft')) { event.preventDefault(); props.toggleLeft() }
       else if (combo === bind('term')) { event.preventDefault(); props.setRightOpen(true); props.setRightTab('term') }
+      else if (thread !== null && !(event.target instanceof HTMLElement && (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA'))) {
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault()
+          if (event.metaKey || event.ctrlKey) props.openConfirmDelete()
+          else if (thread.status === 'archived') props.unarchive(thread.id)
+          else props.archive(thread.id)
+        }
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [props, keymap, rightOpen])
+  }, [props, keymap, rightOpen, thread])
   useEffect(() => {
     if (rightTab !== 'term' || thread === null) return
     let alive = true
@@ -221,7 +229,9 @@ export function DeckPage(props) {
                   ids.splice(b, 0, from)
                   props.setThreadOrder(ids)
                   try { localStorage.setItem('adeck-order', JSON.stringify(ids)) } catch { /* ignore */ }
-                }} t={t} />
+                }}
+                onArchive={id => props.archive(id)} onUnarchive={id => props.unarchive(id)}
+                onDelete={id => { props.selectThread(id); props.openConfirmDelete() }} t={t} />
           <div className="adeck-left-footer">
             <div className="adeck-agent-chips">
               {agents.map(agent => (
@@ -372,7 +382,8 @@ export function DeckPage(props) {
       )}
       {dialog?.kind === 'confirm-delete' && thread !== null && (
         <ConfirmDeleteDialog thread={thread} onClose={props.closeDialog}
-          onConfirm={keepWorktree => props.remove(thread.id, keepWorktree)} t={t} />
+          onConfirm={keepWorktree => props.remove(thread.id, keepWorktree)}
+          onArchive={() => props.archive(thread.id)} t={t} />
       )}
       {dialog?.kind === 'remote' && (
         <RemoteDialog connections={remoteConns} onClose={props.closeDialog}

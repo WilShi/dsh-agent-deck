@@ -91,6 +91,12 @@ export function createDeckStore() {
       },
       removeThread: (draft, id) => {
         draft.threads = draft.threads.filter(t => t.id !== id)
+        if (draft.selectedThreadId === id) {
+          draft.selectedThreadId = draft.threads[0]?.id ?? null
+          draft.rightTab = 'changes'
+        }
+        draft.history = draft.history.filter(x => x !== id)
+        draft.historyIndex = Math.min(draft.historyIndex, draft.history.length - 1)
         delete draft.events[id]
         delete draft.loaded[id]
         delete draft.diff[id]

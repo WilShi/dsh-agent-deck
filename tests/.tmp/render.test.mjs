@@ -91,6 +91,12 @@ function createDeckStore() {
       },
       removeThread: (draft, id) => {
         draft.threads = draft.threads.filter((t2) => t2.id !== id);
+        if (draft.selectedThreadId === id) {
+          draft.selectedThreadId = draft.threads[0]?.id ?? null;
+          draft.rightTab = "changes";
+        }
+        draft.history = draft.history.filter((x) => x !== id);
+        draft.historyIndex = Math.min(draft.historyIndex, draft.history.length - 1);
         delete draft.events[id];
         delete draft.loaded[id];
         delete draft.diff[id];
@@ -746,8 +752,9 @@ function Select({ value, onChange, options, label, title, size = "md", width, st
     )) })
   ] });
 }
-function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo, onNewThread, order, onReorder, t: t2 }) {
+function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo, onNewThread, order, onReorder, onArchive, onUnarchive, onDelete, t: t2 }) {
   const [collapsed, setCollapsed] = useState2(() => /* @__PURE__ */ new Set());
+  const [ctxMenu, setCtxMenu] = useState2(null);
   const [query, setQuery] = useState2("");
   const [sort, setSort] = useState2("recent");
   const filtered = useMemo(() => {
@@ -806,6 +813,10 @@ function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo
       onKeyDown: (event) => {
         if (event.key === "Enter") onSelect(thread2.id);
       },
+      onContextMenu: (event) => {
+        event.preventDefault();
+        setCtxMenu({ thread: thread2, x: event.clientX, y: event.clientY });
+      },
       children: [
         /* @__PURE__ */ jsxs("span", { className: "adeck-row-top", children: [
           /* @__PURE__ */ jsx(AgentGlyph, { agent: thread2.agentId }),
@@ -852,6 +863,25 @@ function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo
           options: [{ value: "recent", label: t2("sort.recent") }, { value: "name", label: t2("sort.name") }, { value: "turns", label: t2("sort.turns") }]
         }
       )
+    ] }),
+    ctxMenu !== null && /* @__PURE__ */ jsxs(Fragment2, { children: [
+      /* @__PURE__ */ jsx("div", { style: { position: "fixed", inset: 0, zIndex: 39 }, onClick: () => setCtxMenu(null), onContextMenu: (event) => {
+        event.preventDefault();
+        setCtxMenu(null);
+      } }),
+      /* @__PURE__ */ jsxs("div", { className: "adeck-menu-pop", style: { position: "fixed", left: Math.min(ctxMenu.x, window.innerWidth - 230), top: Math.min(ctxMenu.y, window.innerHeight - 130), zIndex: 40 }, children: [
+        ctxMenu.thread.status === "archived" ? /* @__PURE__ */ jsx("button", { className: "adeck-menu-item", onClick: () => {
+          onUnarchive(ctxMenu.thread.id);
+          setCtxMenu(null);
+        }, children: t2("thread.unarchive") }) : /* @__PURE__ */ jsx("button", { className: "adeck-menu-item", onClick: () => {
+          onArchive(ctxMenu.thread.id);
+          setCtxMenu(null);
+        }, children: t2("thread.archive") }),
+        /* @__PURE__ */ jsx("button", { className: "adeck-menu-item", "data-danger": "true", onClick: () => {
+          onDelete(ctxMenu.thread.id);
+          setCtxMenu(null);
+        }, children: t2("thread.remove") })
+      ] })
     ] }),
     /* @__PURE__ */ jsxs("div", { className: "adeck-thread-list", children: [
       threads.length === 0 && /* @__PURE__ */ jsx("div", { className: "adeck-system-row", style: { padding: "4px 10px" }, children: t2("threads.empty") }),
@@ -2568,8 +2598,8 @@ function HandoffDialog({ thread: thread2, agents, onClose, onHandoff, t: t2 }) {
     }
   );
 }
-function ConfirmDeleteDialog({ thread: thread2, onClose, onConfirm, t: t2 }) {
-  const [removeWorktree, setRemoveWorktree] = useState2(true);
+function ConfirmDeleteDialog({ thread: thread2, onClose, onConfirm, onArchive, t: t2 }) {
+  const [removeWorktree, setRemoveWorktree] = useState2(false);
   return /* @__PURE__ */ jsx(
     Modal,
     {
@@ -2581,7 +2611,11 @@ function ConfirmDeleteDialog({ thread: thread2, onClose, onConfirm, t: t2 }) {
       description: thread2.title,
       footer: /* @__PURE__ */ jsxs("div", { className: "adeck-dialog-actions", children: [
         /* @__PURE__ */ jsx(Button, { variant: "ghost", onClick: onClose, children: t2("dialog.cancel") }),
-        /* @__PURE__ */ jsx(Button, { variant: "outline", onClick: () => {
+        /* @__PURE__ */ jsx(Button, { variant: "ghost", onClick: () => {
+          onArchive();
+          onClose();
+        }, children: t2("thread.archiveInstead") }),
+        /* @__PURE__ */ jsx(Button, { variant: "outline", "data-danger": "true", onClick: () => {
           onConfirm(!removeWorktree);
           onClose();
         }, children: t2("thread.remove") })
@@ -2796,11 +2830,18 @@ function DeckPage(props) {
         event.preventDefault();
         props.setRightOpen(true);
         props.setRightTab("term");
+      } else if (thread2 !== null && !(event.target instanceof HTMLElement && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA"))) {
+        if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          if (event.metaKey || event.ctrlKey) props.openConfirmDelete();
+          else if (thread2.status === "archived") props.unarchive(thread2.id);
+          else props.archive(thread2.id);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [props, keymap, rightOpen]);
+  }, [props, keymap, rightOpen, thread2]);
   useEffect2(() => {
     if (rightTab !== "term" || thread2 === null) return;
     let alive = true;
@@ -2916,6 +2957,12 @@ function DeckPage(props) {
                 localStorage.setItem("adeck-order", JSON.stringify(ids));
               } catch {
               }
+            },
+            onArchive: (id) => props.archive(id),
+            onUnarchive: (id) => props.unarchive(id),
+            onDelete: (id) => {
+              props.selectThread(id);
+              props.openConfirmDelete();
             },
             t: t2
           }
@@ -3162,6 +3209,7 @@ function DeckPage(props) {
         thread: thread2,
         onClose: props.closeDialog,
         onConfirm: (keepWorktree) => props.remove(thread2.id, keepWorktree),
+        onArchive: () => props.archive(thread2.id),
         t: t2
       }
     ),
@@ -3607,6 +3655,7 @@ var en = {
   "thread.unarchive": "Unarchive",
   "thread.remove": "Delete thread",
   "thread.removeWorktree": "Also remove the worktree and branch",
+  "thread.archiveInstead": "Archive instead",
   "thread.handoff": "Hand off to another agent",
   "thread.handoffNote": "Handoff note (optional)",
   "thread.handoffStart": "Hand off",

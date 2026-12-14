@@ -185,6 +185,8 @@ export function apply(ctx) {
         actions.setDialog(null)
         actions.select(body.thread.id)
         void loadHistory(body.thread.id)
+        void loadDiff(body.thread.id)
+        void api.prStatus(body.thread.id).then(result => { if (result.ok) actions.setPr(body.thread.id, result.body.pr) })
       }
       return body
     },

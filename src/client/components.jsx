@@ -99,8 +99,9 @@ export function Select({ value, onChange, options, label, title, size = 'md', wi
   )
 }
 
-export function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo, onNewThread, order, onReorder, t }) {
+export function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo, onNewThread, order, onReorder, onArchive, onUnarchive, onDelete, t }) {
   const [collapsed, setCollapsed] = useState(() => new Set())
+  const [ctxMenu, setCtxMenu] = useState(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('recent')
   const filtered = useMemo(() => {
@@ -149,7 +150,8 @@ export function ThreadList({ threads, approvals, repos, selectedId, onSelect, on
         const from = event.dataTransfer.getData('text/deck-thread')
         if (from !== '' && from !== thread.id) onReorder(from, thread.id)
       }}
-      onKeyDown={event => { if (event.key === 'Enter') onSelect(thread.id) }}>
+      onKeyDown={event => { if (event.key === 'Enter') onSelect(thread.id) }}
+      onContextMenu={event => { event.preventDefault(); setCtxMenu({ thread, x: event.clientX, y: event.clientY }) }}>
       <span className="adeck-row-top">
         <AgentGlyph agent={thread.agentId} />
         <span className="adeck-row-title">{thread.title}</span>
@@ -174,6 +176,17 @@ export function ThreadList({ threads, approvals, repos, selectedId, onSelect, on
         <Select size="sm" label={t('sort.label')} value={sort} onChange={setSort} width={76} style={{ flex: 'none' }}
           options={[{ value: 'recent', label: t('sort.recent') }, { value: 'name', label: t('sort.name') }, { value: 'turns', label: t('sort.turns') }]} />
       </div>
+      {ctxMenu !== null && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 39 }} onClick={() => setCtxMenu(null)} onContextMenu={event => { event.preventDefault(); setCtxMenu(null) }} />
+          <div className="adeck-menu-pop" style={{ position: 'fixed', left: Math.min(ctxMenu.x, window.innerWidth - 230), top: Math.min(ctxMenu.y, window.innerHeight - 130), zIndex: 40 }}>
+            {ctxMenu.thread.status === 'archived'
+              ? <button className="adeck-menu-item" onClick={() => { onUnarchive(ctxMenu.thread.id); setCtxMenu(null) }}>{t('thread.unarchive')}</button>
+              : <button className="adeck-menu-item" onClick={() => { onArchive(ctxMenu.thread.id); setCtxMenu(null) }}>{t('thread.archive')}</button>}
+            <button className="adeck-menu-item" data-danger="true" onClick={() => { onDelete(ctxMenu.thread.id); setCtxMenu(null) }}>{t('thread.remove')}</button>
+          </div>
+        </>
+      )}
       <div className="adeck-thread-list">
         {threads.length === 0 && <div className="adeck-system-row" style={{ padding: '4px 10px' }}>{t('threads.empty')}</div>}
         {threads.length > 0 && filtered.length === 0 && <div className="adeck-system-row" style={{ padding: '4px 10px' }}>{t('threads.noMatch')}</div>}
@@ -1629,14 +1642,15 @@ export function HandoffDialog({ thread, agents, onClose, onHandoff, t }) {
 }
 
 /** Delete confirmation. */
-export function ConfirmDeleteDialog({ thread, onClose, onConfirm, t }) {
-  const [removeWorktree, setRemoveWorktree] = useState(true)
+export function ConfirmDeleteDialog({ thread, onClose, onConfirm, onArchive, t }) {
+  const [removeWorktree, setRemoveWorktree] = useState(false)
   return (
     <Modal open onClose={onClose} title={t('thread.remove')} closeLabel={t('common.close')} tone="warning" description={thread.title}
       footer={
         <div className="adeck-dialog-actions">
           <Button variant="ghost" onClick={onClose}>{t('dialog.cancel')}</Button>
-          <Button variant="outline" onClick={() => { onConfirm(!removeWorktree); onClose() }}>{t('thread.remove')}</Button>
+          <Button variant="ghost" onClick={() => { onArchive(); onClose() }}>{t('thread.archiveInstead')}</Button>
+          <Button variant="outline" data-danger="true" onClick={() => { onConfirm(!removeWorktree); onClose() }}>{t('thread.remove')}</Button>
         </div>
       }>
       {thread.worktree !== null && (

@@ -272,6 +272,14 @@ install-card/term-row 不 wrap。全部改响应式并加 scripts/audit-layout.m
 隐私：配置编辑器默认掩码 TOKEN/KEY/SECRET/PASSWORD（env JSON 与 KEY=VALUE），显示敏感值才允许保存，
 防止掩码被写回。渲染测试 36 项含 mask 断言。发布前流程：layout guards + render + smoke + edge 全绿才发。
 
+## 线程增删交互重构（2026-12-15，0.1.8）
+- 删除默认**保留 worktree**（旧默认连目录一起删，危险）；确认框新增"改为归档（可恢复）"出口
+- 删除后自动选择下一线程/空态，清理 history 选中残留
+- 新建后立即 preload diff + PR（旧只 loadHistory）
+- 线程行右键菜单（归档/取消归档/删除），Delete 切换归档，Cmd/Ctrl+Backspace 打开删除确认
+- live 验证：右键项、归档提示、Delete 切换、删除对话框默认保留 worktree
+- 防退化仍跑 layout guards + 36 render + smoke + edge
+
 ## 回归
 
 构建门禁 16 + 单元 10 + 渲染 9 + 冒烟 24 + 边界 13 = 72 项断言全绿；host-v4 在线（免重启加载）
