@@ -1074,7 +1074,7 @@ export function SplitDiff({ lines, t }) {
   )
 }
 
-export function TerminalPanel({ text, running, onWrite, onKill, onClear, t }) {
+export function TerminalPanel({ text, running, error, onWrite, onKill, onClear, t }) {
   const [input, setInput] = useState('')
   const preRef = useRef(null)
   useEffect(() => {
@@ -1091,7 +1091,7 @@ export function TerminalPanel({ text, running, onWrite, onKill, onClear, t }) {
       <div className="adeck-git-row">
         <Button variant="ghost" size="sm" onClick={onClear}>{t('term.clear')}</Button>
         <Button variant="outline" size="sm" onClick={onKill}>{t('term.kill')}</Button>
-        <span className="adeck-hint">{running ? 'running' : 'idle'}</span>
+        {error === true ? <span className="adeck-chip" data-tone="warn">{t('term.error')}</span> : <span className="adeck-hint">{running ? 'running' : 'idle'}</span>}
       </div>
     </div>
   )
@@ -1679,6 +1679,11 @@ export function EmptyState({ agents, onNewThread, onRefreshAgents, t }) {
       </svg>
       <h2>{t('empty.title')}</h2>
       <p>{t('empty.body')}</p>
+      <div className="adeck-empty-steps">
+        <span className="adeck-chip">{t('empty.step1')}</span>
+        <span className="adeck-chip">{t('empty.step2')}</span>
+        <span className="adeck-chip">{t('empty.step3')}</span>
+      </div>
       <div className="adeck-empty-agents">
         {agents.map(agent => (
           <span key={agent.id} className="adeck-empty-agent" data-available={agent.available}>

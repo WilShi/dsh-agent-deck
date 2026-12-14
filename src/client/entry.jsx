@@ -248,7 +248,7 @@ export function apply(ctx) {
     refreshAgents: () => guard(() => api.refreshAgents()),
     catalog: () => api.catalog().then(result => (result.ok ? (result.body.catalog ?? []) : null)),
     loadRepos: () => api.repos().then(result => (result.ok ? result.body : null)),
-    termRead: (id, from) => api.termRead(id, from).then(result => (result.ok ? result.body : null)),
+    termRead: (id, from) => api.termRead(id, from).then(result => (result.ok ? result.body : { error: true, text: '', offset: from, running: false })),
     termWrite: (id, line) => guard(() => api.termWrite(id, line)).then(result => {
       if (result !== null) setTimeout(() => { void loadDiff(id) }, 700)
       return result

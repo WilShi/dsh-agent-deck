@@ -104,9 +104,19 @@ function createDeckStore() {
       appendEvents: (draft, id, events) => {
         const existing = draft.events[id] ?? [];
         const seen = new Set(existing.map((e) => e.seq));
-        const merged = existing.concat(events.filter((e) => !seen.has(e.seq)));
-        merged.sort((a, b) => a.seq - b.seq);
-        draft.events[id] = merged;
+        for (const event of events) {
+          if (seen.has(event.seq)) continue;
+          seen.add(event.seq);
+          let lo = 0;
+          let hi = existing.length;
+          while (lo < hi) {
+            const mid = lo + hi >> 1;
+            if (existing[mid].seq < event.seq) lo = mid + 1;
+            else hi = mid;
+          }
+          existing.splice(lo, 0, event);
+        }
+        draft.events[id] = existing;
       },
       setApprovals: (draft, approvals) => {
         draft.approvals = approvals;
@@ -1954,7 +1964,7 @@ function SplitDiff({ lines, t: t2 }) {
     ] })
   ] });
 }
-function TerminalPanel({ text, running, onWrite, onKill, onClear, t: t2 }) {
+function TerminalPanel({ text, running, error, onWrite, onKill, onClear, t: t2 }) {
   const [input, setInput] = useState2("");
   const preRef = useRef(null);
   useEffect(() => {
@@ -1976,7 +1986,7 @@ function TerminalPanel({ text, running, onWrite, onKill, onClear, t: t2 }) {
     /* @__PURE__ */ jsxs("div", { className: "adeck-git-row", children: [
       /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "sm", onClick: onClear, children: t2("term.clear") }),
       /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", onClick: onKill, children: t2("term.kill") }),
-      /* @__PURE__ */ jsx("span", { className: "adeck-hint", children: running ? "running" : "idle" })
+      error === true ? /* @__PURE__ */ jsx("span", { className: "adeck-chip", "data-tone": "warn", children: t2("term.error") }) : /* @__PURE__ */ jsx("span", { className: "adeck-hint", children: running ? "running" : "idle" })
     ] })
   ] });
 }
@@ -2609,6 +2619,11 @@ function EmptyState({ agents, onNewThread, onRefreshAgents, t: t2 }) {
     ] }),
     /* @__PURE__ */ jsx("h2", { children: t2("empty.title") }),
     /* @__PURE__ */ jsx("p", { children: t2("empty.body") }),
+    /* @__PURE__ */ jsxs("div", { className: "adeck-empty-steps", children: [
+      /* @__PURE__ */ jsx("span", { className: "adeck-chip", children: t2("empty.step1") }),
+      /* @__PURE__ */ jsx("span", { className: "adeck-chip", children: t2("empty.step2") }),
+      /* @__PURE__ */ jsx("span", { className: "adeck-chip", children: t2("empty.step3") })
+    ] }),
     /* @__PURE__ */ jsx("div", { className: "adeck-empty-agents", children: agents.map((agent) => /* @__PURE__ */ jsxs("span", { className: "adeck-empty-agent", "data-available": agent.available, children: [
       /* @__PURE__ */ jsx(AgentGlyph, { agent: agent.id, size: 20 }),
       agent.name,
@@ -2789,9 +2804,13 @@ function DeckPage(props) {
     const tick = async () => {
       const body = await props.termRead(thread2.id, offset);
       if (body === null || body === void 0) return;
+      if (body.error === true) {
+        if (alive) setTerm((prev) => ({ ...prev, error: true, running: false }));
+        return;
+      }
       offset = body.offset;
-      if (alive && body.text !== "") setTerm((prev) => ({ text: prev.text + body.text, offset: body.offset, running: body.running }));
-      else if (alive) setTerm((prev) => ({ ...prev, running: body.running }));
+      if (alive && body.text !== "") setTerm((prev) => ({ text: prev.text + body.text, offset: body.offset, running: body.running, error: false }));
+      else if (alive) setTerm((prev) => ({ ...prev, running: body.running, error: false }));
     };
     void tick();
     const timer = setInterval(() => void tick(), 900);
@@ -3081,6 +3100,7 @@ function DeckPage(props) {
             {
               text: term.text,
               running: term.running,
+              error: term.error,
               onWrite: (line) => void props.termWrite(thread2.id, line),
               onKill: () => {
                 void props.termKill(thread2.id);
@@ -3320,6 +3340,9 @@ var en = {
   "connection.reconnecting": "Reconnecting\u2026",
   "connection.offline": "Offline",
   "empty.title": "Drive your coding agents from one deck",
+  "empty.step1": "1. Pick repo & agent",
+  "empty.step2": "2. Prompt \u2192 review diff",
+  "empty.step3": "3. Commit / push / PR",
   "empty.body": "Start a thread to run Claude Code, Codex, Kimi, or any ACP agent on a repository. Each thread can work in its own git worktree; you review diffs, answer approvals, and ship commits and PRs from here.",
   "empty.noAgents": "No coding agent detected. Install and sign in to at least one CLI (claude, codex, or kimi), then re-detect.",
   "threads.title": "Threads",
@@ -3458,6 +3481,7 @@ var en = {
   "term.run": "Run",
   "term.clear": "Clear",
   "term.kill": "Kill shell",
+  "term.error": "stream error",
   "term.empty": "Shell starts on first command; cwd is the thread worktree.",
   "branch.label": "Branch",
   "branch.switch": "Switch",

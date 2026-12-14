@@ -104,9 +104,19 @@ export function createDeckStore() {
       appendEvents: (draft, id, events) => {
         const existing = draft.events[id] ?? []
         const seen = new Set(existing.map(e => e.seq))
-        const merged = existing.concat(events.filter(e => !seen.has(e.seq)))
-        merged.sort((a, b) => a.seq - b.seq)
-        draft.events[id] = merged
+        for (const event of events) {
+          if (seen.has(event.seq)) continue
+          seen.add(event.seq)
+          let lo = 0
+          let hi = existing.length
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1
+            if (existing[mid].seq < event.seq) lo = mid + 1
+            else hi = mid
+          }
+          existing.splice(lo, 0, event)
+        }
+        draft.events[id] = existing
       },
       setApprovals: (draft, approvals) => { draft.approvals = approvals },
       setRepos: (draft, repos) => { draft.repos = repos },

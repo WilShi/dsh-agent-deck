@@ -151,9 +151,10 @@ export function DeckPage(props) {
     const tick = async () => {
       const body = await props.termRead(thread.id, offset)
       if (body === null || body === undefined) return
+      if (body.error === true) { if (alive) setTerm(prev => ({ ...prev, error: true, running: false })); return }
       offset = body.offset
-      if (alive && body.text !== '') setTerm(prev => ({ text: prev.text + body.text, offset: body.offset, running: body.running }))
-      else if (alive) setTerm(prev => ({ ...prev, running: body.running }))
+      if (alive && body.text !== '') setTerm(prev => ({ text: prev.text + body.text, offset: body.offset, running: body.running, error: false }))
+      else if (alive) setTerm(prev => ({ ...prev, running: body.running, error: false }))
     }
     void tick()
     const timer = setInterval(() => void tick(), 900)
@@ -340,7 +341,7 @@ export function DeckPage(props) {
               )
               : rightTab === 'term'
                 ? (
-                  <TerminalPanel text={term.text} running={term.running}
+                  <TerminalPanel text={term.text} running={term.running} error={term.error}
                     onWrite={line => void props.termWrite(thread.id, line)}
                     onKill={() => { void props.termKill(thread.id); setTerm({ text: '', offset: 0, running: false }) }}
                     onClear={() => setTerm(prev => ({ ...prev, text: '' }))}

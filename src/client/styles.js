@@ -187,6 +187,7 @@ const CSS = `
 
 /* empty state */
 .adeck-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 40px; text-align: center; }
+.adeck-empty-steps { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0 10px; }
 .adeck-empty-art { opacity: 0.9; }
 .adeck-empty h2 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
 .adeck-empty p { font-size: 13px; color: var(--dsw-alias-label-secondary); max-width: 560px; margin: 0; line-height: 1.65; }
