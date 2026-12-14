@@ -12,7 +12,8 @@ const checks = [
   ['ws row side wrap', /.adeck-ws-row-side \{[^}]*flex-wrap: wrap/],
   ['select pop max', /.adeck-select-pop \{[^}]*max-width: min\(360px, 80vw\)/],
   ['term row wrap', /.adeck-term-row \{[^}]*flex-wrap: wrap/],
-  ['menu pop z', /.adeck-menu-pop \{[^}]*z-index: 31/],
+  ['select pop opaque', /.adeck-select-pop \{[^}]*z-index: 1000/],
+  ['select pop fallback bg', /.adeck-select-pop \{[^}]*var\(--dsw-alias-bg-layer-3, #2a2b30\)/],
 ]
 let bad = 0
 for (const [name, re] of checks) {
