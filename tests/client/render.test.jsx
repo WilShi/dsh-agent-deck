@@ -177,6 +177,12 @@ test('toast stack renders snooze and dismiss', () => {
   assert.ok(html.includes(props.t('toast.snooze')))
 })
 
+test('config editor masks secrets until revealed', async () => {
+  const { props } = harness()
+  const html = renderToString(<AgentConfigDialog agents={[{ id: 'claude', name: 'Claude' }]} initialAgent="claude" onClose={() => {}} loadConfigs={async () => ({ configs: [{ path: '/x/settings.json', label: 'settings.json', exists: true }] })} readConfig={async () => ({ content: '{"env":{"ANTHROPIC_AUTH_TOKEN":"secret-token","OTHER":"ok"}}' })} saveConfig={async () => ({ ok: true })} restoreConfig={async () => ({ ok: true })} copyPath={() => {}} t={props.t} />)
+  assert.ok(!html.includes('secret-token'))
+})
+
 test('dsh sessions dialog renders list and search', () => {
   const { props } = harness()
   const html = renderToString(<DshSessionsDialog sessions={[{ id: 'session-x', title: 'DSH chat', cwd: '/w', turns: 3 }]} query="" onQuery={() => {}} onClose={() => {}} onPick={() => {}} t={props.t} />)

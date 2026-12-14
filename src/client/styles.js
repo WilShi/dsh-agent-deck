@@ -97,7 +97,7 @@ const CSS = `
 .adeck-textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
 .adeck-select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--dsw-alias-label-tertiary) 50%), linear-gradient(135deg, var(--dsw-alias-label-tertiary) 50%, transparent 50%); background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px; }
 .adeck-select[data-size="sm"] { font-size: 11.5px; padding: 3px 26px 3px 9px; width: auto; background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%; }
-.adeck-select-wrap { flex: 0 1 auto; width: 148px; min-width: 72px; display: inline-block; }
+.adeck-select-wrap { flex: 0 1 auto; min-width: 72px; display: inline-block; max-width: 100%; position: relative; }
 .adeck-select-wrap .adeck-select { width: 100%; min-width: 0; }
 .adeck-select-wrap .adeck-select { width: 100%; min-width: 0; }
 .adeck-composer-meta { display: contents; }
@@ -209,7 +209,10 @@ const CSS = `
 .adeck-file-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .adeck-file-row[data-active="true"] { background: var(--dsw-alias-interactive-bg-active); border-color: var(--dsw-alias-border-l1); }
 .adeck-file-path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
-.adeck-file-stat { font-size: 11px; font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
+.adeck-file-stat { font-size: 11px; font-family: ui-monospace, Menlo, monospace; white-space: nowrap; flex: none; }
+.adeck-file-path { min-width: 0; }
+.adeck-select-pop { max-width: min(360px, 80vw); }
+.adeck-select-pop .adeck-select-opt { overflow: hidden; text-overflow: ellipsis; }
 .adeck-file-stat .adeck-add { color: var(--dsw-alias-state-success-primary); }
 .adeck-file-stat .adeck-del { color: var(--dsw-alias-state-error-primary); }
 .adeck-diffview { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); overflow: auto; max-height: 440px; background: var(--dsw-alias-bg-layer-2); }
@@ -224,8 +227,9 @@ const CSS = `
 .adeck-diff-line[data-kind="hunk"] .adeck-diff-text { color: var(--dsw-alias-brand-primary); }
 .adeck-diff-line[data-kind="meta"] .adeck-diff-text { color: var(--dsw-alias-label-tertiary); }
 .adeck-git-actions { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 12px; }
-.adeck-git-row { display: flex; gap: 8px; }
-.adeck-git-row > * { flex: 1; }
+.adeck-git-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.adeck-git-row > * { flex: 1 1 140px; min-width: 0; }
+.adeck-git-row > .adeck-chip, .adeck-git-row > .adeck-hint, .adeck-git-row > button, .adeck-git-row > .adeck-select-wrap { flex: 0 0 auto; }
 .adeck-pr-card { border: 1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 7%, transparent); border-radius: var(--dsw-radius-md); padding: 9px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
 .adeck-pr-link { color: var(--dsw-alias-link); text-decoration: none; word-break: break-all; }
 .adeck-pr-link:hover { text-decoration: underline; }
@@ -262,7 +266,8 @@ const CSS = `
 .adeck-picker-row:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .adeck-picker-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adeck-install-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; }
-.adeck-install-card { display: flex; align-items: center; gap: 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 10px 12px; }
+.adeck-install-card { display: flex; align-items: center; gap: 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 10px 12px; flex-wrap: wrap; }
+.adeck-install-card .adeck-ws-row-side { margin-left: auto; }
 .adeck-install-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .adeck-install-log { max-height: 160px; overflow: auto; margin-top: 10px; font-size: 11px; }
 .adeck-chip[data-tone="ok"] { color: #2e7d32; border-color: color-mix(in srgb, #2e7d32 45%, transparent); }
@@ -327,7 +332,11 @@ const CSS = `
 .adeck-ws-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .adeck-ws-name { font-size: 12.5px; font-weight: 500; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adeck-ws-row-path { font-size: 10.5px; color: var(--dsw-alias-label-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.adeck-ws-row-side { display: flex; align-items: center; gap: 6px; flex: none; }
+.adeck-ws-row-side { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.adeck-ws-row-side > * { flex: 0 0 auto; }
+.adeck-ws-row-side .adeck-pre { flex: 1 1 100%; }
+.adeck-ws-row { flex-wrap: wrap; }
+.adeck-ws-row-main { flex: 1 1 180px; }
 .adeck-ws-remove { color: var(--dsw-alias-label-tertiary); }
 .adeck-ws-remove:hover { color: var(--dsw-alias-label-danger, #e5534b); }
 .adeck-picker { border-radius: 10px; }
@@ -361,6 +370,8 @@ const CSS = `
 .adeck-select-opt { border: none; background: transparent; color: inherit; text-align: left; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .adeck-select-opt[data-hi="true"] { background: var(--dsw-alias-bg-layer-2); }
 .adeck-select-opt[aria-selected="true"] { color: var(--dsw-alias-label-link, #4078f2); }
+.adeck-term-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adeck-term-row .adeck-term-input { flex: 1 1 160px; min-width: 0; }
 .adeck-term { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
 .adeck-term-pre { flex: 1; min-height: 120px; overflow: auto; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.5; background: var(--dsw-alias-bg-inset, rgba(0,0,0,0.12)); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-all; }
 .adeck-term-row { display: flex; gap: 6px; }

@@ -887,6 +887,12 @@ export function InstallDialog({ catalog, busyId, log, onClose, onInstall, onUnin
   )
 }
 
+/** Mask likely secret values in config text (display-only). */
+function maskSecrets(text) {
+  return text.replace(/("(?:[^"]*(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)[^"]*)"\s*:\s*)"((?:[^"\\]|\\.)*)"/gi, (m, k) => k + '"••••••••"')
+    .replace(/^((?:[A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*)\s*=\s*)(.+)$/gim, (m, k) => k + '••••••••')
+}
+
 export function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, readConfig, saveConfig, restoreConfig, copyPath, t }) {
   const [agentId, setAgentId] = useState(initialAgent ?? agents[0]?.id ?? 'claude')
   const [configs, setConfigs] = useState(null)
@@ -907,10 +913,10 @@ export function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, 
     const result = await readConfig(agentId, path)
     setBusy(false)
     if (result === null || result === undefined) setError(t('config.readFailed'))
-    else setEditing({ path, content: result.content, original: result.content })
+    else setEditing({ path, content: maskSecrets(result.content), original: result.content, revealed: false })
   }
   const save = async () => {
-    if (editing === null || busy) return
+    if (editing === null || busy || !editing.revealed) return
     if (/\.json$/.test(editing.path)) {
       try { JSON.parse(editing.content) } catch { setError(t('config.invalidJson')); return }
     }
@@ -931,7 +937,7 @@ export function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, 
     setBusy(false)
     if (result !== null && result !== undefined) {
       const fresh = await readConfig(agentId, editing.path)
-      if (fresh !== null && fresh !== undefined) setEditing({ path: editing.path, content: fresh.content, original: fresh.content })
+      if (fresh !== null && fresh !== undefined) setEditing({ path: editing.path, content: editing.revealed ? fresh.content : maskSecrets(fresh.content), original: fresh.content, revealed: editing.revealed })
     }
   }
   return (
@@ -967,7 +973,8 @@ export function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, 
           <textarea className="adeck-textarea adeck-config-textarea" rows={14} value={editing.content}
             onChange={event => setEditing({ ...editing, content: event.target.value })} />
           <div className="adeck-git-row">
-            <Button variant="primary" size="sm" disabled={busy || editing.content === editing.original} onClick={() => void save()}>{t('config.save')}</Button>
+            <Button variant="ghost" size="sm" onClick={() => setEditing({ ...editing, content: editing.revealed ? maskSecrets(editing.original) : editing.original, revealed: !editing.revealed })}>{editing.revealed ? t('config.hideSecrets') : t('config.showSecrets')}</Button>
+            <Button variant="primary" size="sm" disabled={busy || !editing.revealed || editing.content === editing.original} title={editing.revealed ? undefined : t('config.revealToSave')} onClick={() => void save()}>{t('config.save')}</Button>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void restore()}>{t('config.restore')}</Button>
             <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>{t('dialog.cancel')}</Button>
             <span className="adeck-hint">{t('config.backupHint')}</span>

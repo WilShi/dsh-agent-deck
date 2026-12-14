@@ -1720,6 +1720,9 @@ function InstallDialog({ catalog, busyId, log, onClose, onInstall, onUninstall, 
     log !== null && log !== void 0 && /* @__PURE__ */ jsx("pre", { className: "adeck-pre adeck-install-log", children: log })
   ] });
 }
+function maskSecrets(text) {
+  return text.replace(/("(?:[^"]*(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)[^"]*)"\s*:\s*)"((?:[^"\\]|\\.)*)"/gi, (m, k) => k + '"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"').replace(/^((?:[A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*)\s*=\s*)(.+)$/gim, (m, k) => k + "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022");
+}
 function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, readConfig, saveConfig, restoreConfig, copyPath, t: t2 }) {
   const [agentId, setAgentId] = useState2(initialAgent ?? agents[0]?.id ?? "claude");
   const [configs, setConfigs] = useState2(null);
@@ -1744,10 +1747,10 @@ function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, readCon
     const result = await readConfig(agentId, path);
     setBusy(false);
     if (result === null || result === void 0) setError(t2("config.readFailed"));
-    else setEditing({ path, content: result.content, original: result.content });
+    else setEditing({ path, content: maskSecrets(result.content), original: result.content, revealed: false });
   };
   const save = async () => {
-    if (editing === null || busy) return;
+    if (editing === null || busy || !editing.revealed) return;
     if (/\.json$/.test(editing.path)) {
       try {
         JSON.parse(editing.content);
@@ -1773,7 +1776,7 @@ function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, readCon
     setBusy(false);
     if (result !== null && result !== void 0) {
       const fresh = await readConfig(agentId, editing.path);
-      if (fresh !== null && fresh !== void 0) setEditing({ path: editing.path, content: fresh.content, original: fresh.content });
+      if (fresh !== null && fresh !== void 0) setEditing({ path: editing.path, content: editing.revealed ? fresh.content : maskSecrets(fresh.content), original: fresh.content, revealed: editing.revealed });
     }
   };
   return /* @__PURE__ */ jsxs(Modal, { open: true, onClose, title: t2("config.title"), description: t2("config.subtitle"), closeLabel: t2("dialog.cancel"), children: [
@@ -1828,7 +1831,8 @@ function AgentConfigDialog({ agents, initialAgent, onClose, loadConfigs, readCon
         }
       ),
       /* @__PURE__ */ jsxs("div", { className: "adeck-git-row", children: [
-        /* @__PURE__ */ jsx(Button, { variant: "primary", size: "sm", disabled: busy || editing.content === editing.original, onClick: () => void save(), children: t2("config.save") }),
+        /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "sm", onClick: () => setEditing({ ...editing, content: editing.revealed ? maskSecrets(editing.original) : editing.original, revealed: !editing.revealed }), children: editing.revealed ? t2("config.hideSecrets") : t2("config.showSecrets") }),
+        /* @__PURE__ */ jsx(Button, { variant: "primary", size: "sm", disabled: busy || !editing.revealed || editing.content === editing.original, title: editing.revealed ? void 0 : t2("config.revealToSave"), onClick: () => void save(), children: t2("config.save") }),
         /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: busy, onClick: () => void restore(), children: t2("config.restore") }),
         /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "sm", onClick: () => setEditing(null), children: t2("dialog.cancel") }),
         /* @__PURE__ */ jsx("span", { className: "adeck-hint", children: t2("config.backupHint") })
@@ -3464,6 +3468,9 @@ var en = {
   "config.missing": "missing",
   "config.edit": "Edit",
   "config.restore": "Restore backup",
+  "config.showSecrets": "Show secrets",
+  "config.hideSecrets": "Hide secrets",
+  "config.revealToSave": "Show secrets to enable saving",
   "config.restored": "Backup restored",
   "config.invalidJson": "Invalid JSON \u2014 fix before saving",
   "config.copy": "Copy",
@@ -3853,6 +3860,13 @@ test("toast stack renders snooze and dismiss", () => {
   }, t: props.t }));
   assert.ok(html.includes("hi"));
   assert.ok(html.includes(props.t("toast.snooze")));
+});
+test("config editor masks secrets until revealed", async () => {
+  const { props } = harness();
+  const html = renderToString(/* @__PURE__ */ jsx3(AgentConfigDialog, { agents: [{ id: "claude", name: "Claude" }], initialAgent: "claude", onClose: () => {
+  }, loadConfigs: async () => ({ configs: [{ path: "/x/settings.json", label: "settings.json", exists: true }] }), readConfig: async () => ({ content: '{"env":{"ANTHROPIC_AUTH_TOKEN":"secret-token","OTHER":"ok"}}' }), saveConfig: async () => ({ ok: true }), restoreConfig: async () => ({ ok: true }), copyPath: () => {
+  }, t: props.t }));
+  assert.ok(!html.includes("secret-token"));
 });
 test("dsh sessions dialog renders list and search", () => {
   const { props } = harness();
