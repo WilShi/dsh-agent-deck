@@ -266,6 +266,12 @@ P9：cursor-agent npm 包无 bin（stub，3 packages）⇒ 保持 manual+官方�
 清理：14 个验收线程（edge/probe/p2/reply/fork）+5 个 deck-edge-* 分支删除；线程数 38→26。
 回归：35 渲染 + 11 单元（含 remote）+ 27 冒烟 + 33 边界 全绿。
 
+## 跨平台展示层审计（2026-12-14，0.1.7）
+根因类：空态 agents 不 wrap（Windows 重叠）、git-row/ws-row-side 不 wrap、Select wrap 固定 148px、
+install-card/term-row 不 wrap。全部改响应式并加 scripts/audit-layout.mjs（10 条守卫，发版必跑）。
+隐私：配置编辑器默认掩码 TOKEN/KEY/SECRET/PASSWORD（env JSON 与 KEY=VALUE），显示敏感值才允许保存，
+防止掩码被写回。渲染测试 36 项含 mask 断言。发布前流程：layout guards + render + smoke + edge 全绿才发。
+
 ## 回归
 
 构建门禁 16 + 单元 10 + 渲染 9 + 冒烟 24 + 边界 13 = 72 项断言全绿；host-v4 在线（免重启加载）
