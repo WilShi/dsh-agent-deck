@@ -201,7 +201,22 @@ export function ThreadList({ threads, approvals, repos, selectedId, onSelect, on
                 {(repos?.registered ?? []).find(r => r.path === repo)?.isGit === false && <span className="adeck-chip" data-tone="warn">{t('repos.nonGit')}</span>}
                 <span className="adeck-count">{list.length}</span>
               </button>
-              {open && list.map(row)}
+              {open && list.filter(th => th.status !== 'archived').map(row)}
+              {open && (() => {
+                const archived = list.filter(th => th.status === 'archived')
+                if (archived.length === 0) return null
+                const archOpen = collapsed.has(repo + '::arch')
+                return (
+                  <>
+                    <button className="adeck-repo-head adeck-archived-head" onClick={() => toggle(repo + '::arch')}>
+                      <Chev open={archOpen} />
+                      <span className="adeck-repo-name">{t('threads.archivedGroup')}</span>
+                      <span className="adeck-count">{archived.length}</span>
+                    </button>
+                    {archOpen && archived.map(row)}
+                  </>
+                )
+              })()}
               {open && list.length === 0 && (
                 <div className="adeck-repo-empty">
                   <span>{t('repos.empty')}</span>
@@ -408,9 +423,10 @@ export function DiffLines({ lines, t }) {
 
 /** Approval card with server-provided option buttons. */
 export function ApprovalCard({ item, pending, onDecide, t }) {
-  const live = item.state === 'pending' && pending
+  const [deciding, setDeciding] = useState(false)
+  const live = item.state === 'pending' && pending && !deciding
   return (
-    <div className="adeck-approval adeck-msg" data-state={item.state}>
+    <div className="adeck-approval adeck-msg" data-state={item.state} id={'approval-' + item.approvalId}>
       <div className="adeck-approval-title">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="var(--dsw-alias-state-warn-label)" strokeWidth="1.5" aria-hidden="true"><path d="M8 1.5 L14.5 13 H1.5 Z M8 6 v3.5 M8 11.5 v.5" /></svg>
         {t('approval.title')}: {item.title}
@@ -421,13 +437,13 @@ export function ApprovalCard({ item, pending, onDecide, t }) {
           : item.state === 'cancelled' ? t('approval.cancelled')
           : t('approval.decided') + (item.optionId !== null ? ' · ' + item.optionId : '')}
       </div>
-      {item.rawInput != null && <pre className="adeck-pre" style={{ marginBottom: 9 }}>{JSON.stringify(item.rawInput, null, 2).slice(0, 1200)}</pre>}
+      {item.rawInput != null && <pre className="adeck-pre" style={{ marginBottom: 9 }}>{JSON.stringify(item.rawInput, null, 2).slice(0, 1200)}{JSON.stringify(item.rawInput, null, 2).length > 1200 ? t('approval.truncated') : ''}</pre>}
       {live && (
         <div className="adeck-approval-actions">
           {item.options.map(option => (
             <Button key={option.optionId}
-              variant={option.kind.startsWith('allow') ? 'primary' : option.kind.startsWith('reject') ? 'outline' : 'ghost'}
-              size="sm" onClick={() => onDecide(item.approvalId, option.optionId)}>
+              variant={option.kind.includes('always') ? 'outline' : option.kind.startsWith('allow') ? 'primary' : option.kind.startsWith('reject') ? 'outline' : 'ghost'}
+              size="sm" onClick={async () => { setDeciding(true); const result = await onDecide(item.approvalId, option.optionId); if (result === null || result === undefined) setDeciding(false) }}>
               {option.name}
             </Button>
           ))}
@@ -515,12 +531,15 @@ export function Composer({ thread, draft, attachments, onSend, onCancel, onPolic
   const archived = thread.status === 'archived'
   const [mention, setMention] = useState(null)
   const fileRef = useRef(null)
-  const submit = () => {
+  const [sending, setSending] = useState(false)
+  const submit = async () => {
     const text = (draft ?? '').trim()
     const pathAtts = (attachments ?? []).filter(a => typeof a.path === 'string')
     const imgAtts = (attachments ?? []).filter(a => typeof a.data === 'string')
     const full = text + (pathAtts.length > 0 ? '\n' + pathAtts.map(a => '@' + a.path).join('\n') : '')
-    if ((text !== '' || (attachments ?? []).length > 0) && !running && !archived) onSend(full, imgAtts)
+    if ((text === '' && (attachments ?? []).length === 0) || running || archived || sending) return
+    setSending(true)
+    try { await onSend(full, imgAtts) } finally { setSending(false) }
   }
   const readFiles = files => {
     for (const file of Array.from(files ?? [])) {
@@ -632,7 +651,7 @@ export function Composer({ thread, draft, attachments, onSend, onCancel, onPolic
           <span className="adeck-spacer" />
           {running
             ? <Button variant="outline" size="sm" onClick={onCancel} icon={<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" /></svg>}>{t('composer.cancel')}</Button>
-            : <Button variant="primary" size="sm" disabled={archived || (draft ?? '').trim() === ''} onClick={submit} icon={<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 13 V3 M4 7 l4 -4 4 4" /></svg>}>{t('composer.send')}</Button>}
+            : <Button variant="primary" size="sm" disabled={archived || sending || (draft ?? '').trim() === ''} onClick={submit} icon={<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 13 V3 M4 7 l4 -4 4 4" /></svg>}>{t('composer.send')}</Button>}
         </div>
       </div>
     </div>
@@ -1303,7 +1322,7 @@ export function KeybindingsDialog({ keymap, defaults, onRebind, onReset, onClose
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [capturing, onRebind])
-  const ids = ['palette', 'newThread', 'toggleRight', 'toggleLeft', 'term']
+  const ids = ['palette', 'newThread', 'toggleRight', 'toggleLeft', 'term', 'archiveThread', 'deleteThread']
   return (
     <Modal open onClose={onClose} title={t('keys.title')} description={t('keys.subtitle')} closeLabel={t('dialog.cancel')}
       footer={<Button variant="ghost" size="sm" onClick={onReset}>{t('keys.reset')}</Button>}>
@@ -1524,6 +1543,8 @@ export function NewThreadDialog({ repos, agents, threads, initialRepo, initialTa
   const [error, setError] = useState(null)
   const [creating, setCreating] = useState(false)
   const agentModes = agents.find(a => a.id === agentId)?.modes ?? (threads ?? []).find(th => th.agentId === agentId && th.modes != null)?.modes ?? null
+  useEffect(() => { setBase('') }, [effectiveRepo])
+  useEffect(() => { setMode('') }, [agentId])
   useEffect(() => {
     if (effectiveRepo === '' || !worktree) { setBranches(null); return }
     let alive = true
@@ -1534,9 +1555,10 @@ export function NewThreadDialog({ repos, agents, threads, initialRepo, initialTa
     if (effectiveRepo === '') { setError(t('dialog.repoRequired')); return }
     if (task.trim() === '') { setError(t('dialog.taskRequired')); return }
     setCreating(true)
-    const body = await onCreate({ repoPath: effectiveRepo, agentId, task, title: title || undefined, worktree: worktree && !nonGit, base: base || undefined, policy, mode: mode || undefined })
-    setCreating(false)
-    if (body === null) setError(t('toast.failed'))
+    try {
+      const body = await onCreate({ repoPath: effectiveRepo, agentId, task, title: title || undefined, worktree: worktree && !nonGit, base: base || undefined, policy, mode: mode || undefined })
+      if (body === null) setError(t('toast.failed'))
+    } finally { setCreating(false) }
   }
   return (
     <Modal open onClose={onClose} title={t('dialog.title')} closeLabel={t('common.close')}
@@ -1549,7 +1571,7 @@ export function NewThreadDialog({ repos, agents, threads, initialRepo, initialTa
       <div className="adeck-dialog-body">
         <div className="adeck-field">
           <label>{t('dialog.repo')}</label>
-          <Select key={dataLens} label={t('dialog.repo')} value={effectiveRepo} onChange={setRepoPath}
+          <Select label={t('dialog.repo')} value={effectiveRepo} onChange={setRepoPath}
             options={[{ value: '', label: t('dialog.repoPick') }, ...repoList.map(r => ({ value: r.path, label: r.name + ' · ' + r.path })), ...(liveRepos?.suggestions ?? []).map(p => ({ value: p, label: p }))]} />
           <div className="adeck-git-row" style={{ marginTop: 2 }}>
             <input className="adeck-input" placeholder={t('repos.placeholder')} value={newRepo} onChange={event => setNewRepo(event.target.value)} />
@@ -1642,7 +1664,7 @@ export function HandoffDialog({ thread, agents, onClose, onHandoff, t }) {
 }
 
 /** Delete confirmation. */
-export function ConfirmDeleteDialog({ thread, onClose, onConfirm, onArchive, t }) {
+export function ConfirmDeleteDialog({ thread, diff, onClose, onConfirm, onArchive, t }) {
   const [removeWorktree, setRemoveWorktree] = useState(false)
   return (
     <Modal open onClose={onClose} title={t('thread.remove')} closeLabel={t('common.close')} tone="warning" description={thread.title}
@@ -1650,9 +1672,11 @@ export function ConfirmDeleteDialog({ thread, onClose, onConfirm, onArchive, t }
         <div className="adeck-dialog-actions">
           <Button variant="ghost" onClick={onClose}>{t('dialog.cancel')}</Button>
           <Button variant="ghost" onClick={() => { onArchive(); onClose() }}>{t('thread.archiveInstead')}</Button>
-          <Button variant="outline" data-danger="true" onClick={() => { onConfirm(!removeWorktree); onClose() }}>{t('thread.remove')}</Button>
+          <Button variant="outline" data-danger="true" disabled={thread.status === 'running' || thread.status === 'starting'} onClick={() => { onConfirm(!removeWorktree); onClose() }}>{t('thread.remove')}</Button>
         </div>
       }>
+      {(thread.status === 'running' || thread.status === 'starting') && <div className="adeck-error-row">{t('delete.runningWarning')}</div>}
+      {((diff?.files?.length ?? 0) + (diff?.untracked?.length ?? 0)) > 0 && <div className="adeck-error-row">{t('delete.dirtyWarning').replace('{n}', String((diff?.files?.length ?? 0) + (diff?.untracked?.length ?? 0)))}</div>}
       {thread.worktree !== null && (
         <label className="adeck-check">
           <input type="checkbox" checked={removeWorktree} onChange={event => setRemoveWorktree(event.target.checked)} />
@@ -1671,7 +1695,7 @@ export function Toast({ toast }) {
 export function ToastStack({ toasts, onDismiss, onSnooze, t }) {
   useEffect(() => {
     if ((toasts ?? []).length === 0) return
-    const timer = setTimeout(() => { for (const x of toasts) onDismiss(x.id) }, 5000)
+    const timer = setTimeout(() => { for (const x of toasts) { if (x.tone !== 'error') onDismiss(x.id) } }, 5000)
     return () => clearTimeout(timer)
   }, [toasts, onDismiss])
   if ((toasts ?? []).length === 0) return null
@@ -1680,6 +1704,7 @@ export function ToastStack({ toasts, onDismiss, onSnooze, t }) {
       {toasts.map(x => (
         <div key={x.id} className="adeck-toast" data-tone={x.tone}>
           <span>{x.text}</span>
+          {x.action !== undefined && <button className="adeck-toast-action" onClick={() => { x.action.run(); onDismiss(x.id) }}>{x.action.label}</button>}
           <button className="adeck-toast-x" aria-label={t('toast.dismiss')} onClick={() => onDismiss(x.id)}>×</button>
         </div>
       ))}

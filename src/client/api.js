@@ -11,11 +11,15 @@ const BASE = '/agent-deck/api'
  * @returns {Promise<{ok: boolean, status: number, body: any}>}
  */
 async function call(path, options = {}) {
-  const resp = await fetch(BASE + path, {
-    method: options.method ?? 'GET',
-    ...(options.body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options.body) } : {}),
-  })
-  return { ok: resp.ok, status: resp.status, body: await resp.json().catch(() => ({})) }
+  try {
+    const resp = await fetch(BASE + path, {
+      method: options.method ?? 'GET',
+      ...(options.body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options.body) } : {}),
+    })
+    return { ok: resp.ok, status: resp.status, body: await resp.json().catch(() => ({})) }
+  } catch (error) {
+    return { ok: false, status: 0, body: { error: String(error?.message ?? error) } }
+  }
 }
 
 export const api = {

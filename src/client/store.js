@@ -141,11 +141,11 @@ export function createDeckStore() {
       setDiffView: (draft, view) => { draft.diffView = view },
       setKeymap: (draft, map) => { draft.keymap = map },
       pushToast: (draft, toast) => {
-        if (Date.now() < draft.snoozeUntil) return
+        if (Date.now() < draft.snoozeUntil && toast.tone !== 'error') return
         draft.toasts = [...draft.toasts.slice(-3), { id: Date.now() + Math.random(), ...toast }]
       },
       dismissToast: (draft, id) => { draft.toasts = draft.toasts.filter(x => x.id !== id) },
-      snoozeToasts: (draft, minutes) => { draft.snoozeUntil = Date.now() + minutes * 60000; draft.toasts = [] },
+      snoozeToasts: (draft, minutes) => { draft.snoozeUntil = Date.now() + minutes * 60000; draft.toasts = draft.toasts.filter(x => x.tone === 'error') },
       setThreadOrder: (draft, order) => { draft.threadOrder = order },
       goHistory: (draft, delta) => {
         const next = draft.historyIndex + delta

@@ -176,7 +176,7 @@ function createDeckStore() {
         draft.keymap = map;
       },
       pushToast: (draft, toast) => {
-        if (Date.now() < draft.snoozeUntil) return;
+        if (Date.now() < draft.snoozeUntil && toast.tone !== "error") return;
         draft.toasts = [...draft.toasts.slice(-3), { id: Date.now() + Math.random(), ...toast }];
       },
       dismissToast: (draft, id) => {
@@ -184,7 +184,7 @@ function createDeckStore() {
       },
       snoozeToasts: (draft, minutes) => {
         draft.snoozeUntil = Date.now() + minutes * 6e4;
-        draft.toasts = [];
+        draft.toasts = draft.toasts.filter((x) => x.tone === "error");
       },
       setThreadOrder: (draft, order) => {
         draft.threadOrder = order;
@@ -896,7 +896,20 @@ function ThreadList({ threads, approvals, repos, selectedId, onSelect, onAddRepo
             (repos?.registered ?? []).find((r) => r.path === repo)?.isGit === false && /* @__PURE__ */ jsx("span", { className: "adeck-chip", "data-tone": "warn", children: t2("repos.nonGit") }),
             /* @__PURE__ */ jsx("span", { className: "adeck-count", children: list.length })
           ] }),
-          open && list.map(row),
+          open && list.filter((th) => th.status !== "archived").map(row),
+          open && (() => {
+            const archived = list.filter((th) => th.status === "archived");
+            if (archived.length === 0) return null;
+            const archOpen = collapsed.has(repo + "::arch");
+            return /* @__PURE__ */ jsxs(Fragment2, { children: [
+              /* @__PURE__ */ jsxs("button", { className: "adeck-repo-head adeck-archived-head", onClick: () => toggle(repo + "::arch"), children: [
+                /* @__PURE__ */ jsx(Chev, { open: archOpen }),
+                /* @__PURE__ */ jsx("span", { className: "adeck-repo-name", children: t2("threads.archivedGroup") }),
+                /* @__PURE__ */ jsx("span", { className: "adeck-count", children: archived.length })
+              ] }),
+              archOpen && archived.map(row)
+            ] });
+          })(),
           open && list.length === 0 && /* @__PURE__ */ jsxs("div", { className: "adeck-repo-empty", children: [
             /* @__PURE__ */ jsx("span", { children: t2("repos.empty") }),
             /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "sm", onClick: () => onNewThread(repo), children: t2("header.newThread") })
@@ -1141,8 +1154,9 @@ function DiffLines({ lines, t: t2 }) {
   ] });
 }
 function ApprovalCard({ item, pending, onDecide, t: t2 }) {
-  const live = item.state === "pending" && pending;
-  return /* @__PURE__ */ jsxs("div", { className: "adeck-approval adeck-msg", "data-state": item.state, children: [
+  const [deciding, setDeciding] = useState2(false);
+  const live = item.state === "pending" && pending && !deciding;
+  return /* @__PURE__ */ jsxs("div", { className: "adeck-approval adeck-msg", "data-state": item.state, id: "approval-" + item.approvalId, children: [
     /* @__PURE__ */ jsxs("div", { className: "adeck-approval-title", children: [
       /* @__PURE__ */ jsx("svg", { width: "15", height: "15", viewBox: "0 0 16 16", fill: "none", stroke: "var(--dsw-alias-state-warn-label)", strokeWidth: "1.5", "aria-hidden": "true", children: /* @__PURE__ */ jsx("path", { d: "M8 1.5 L14.5 13 H1.5 Z M8 6 v3.5 M8 11.5 v.5" }) }),
       t2("approval.title"),
@@ -1150,13 +1164,20 @@ function ApprovalCard({ item, pending, onDecide, t: t2 }) {
       item.title
     ] }),
     /* @__PURE__ */ jsx("div", { className: "adeck-approval-meta", children: item.auto ? item.optionId !== null ? t2("approval.auto") : t2("approval.autoRejected") : live ? t2("approval.pending") : item.state === "cancelled" ? t2("approval.cancelled") : t2("approval.decided") + (item.optionId !== null ? " \xB7 " + item.optionId : "") }),
-    item.rawInput != null && /* @__PURE__ */ jsx("pre", { className: "adeck-pre", style: { marginBottom: 9 }, children: JSON.stringify(item.rawInput, null, 2).slice(0, 1200) }),
+    item.rawInput != null && /* @__PURE__ */ jsxs("pre", { className: "adeck-pre", style: { marginBottom: 9 }, children: [
+      JSON.stringify(item.rawInput, null, 2).slice(0, 1200),
+      JSON.stringify(item.rawInput, null, 2).length > 1200 ? t2("approval.truncated") : ""
+    ] }),
     live && /* @__PURE__ */ jsx("div", { className: "adeck-approval-actions", children: item.options.map((option) => /* @__PURE__ */ jsx(
       Button,
       {
-        variant: option.kind.startsWith("allow") ? "primary" : option.kind.startsWith("reject") ? "outline" : "ghost",
+        variant: option.kind.includes("always") ? "outline" : option.kind.startsWith("allow") ? "primary" : option.kind.startsWith("reject") ? "outline" : "ghost",
         size: "sm",
-        onClick: () => onDecide(item.approvalId, option.optionId),
+        onClick: async () => {
+          setDeciding(true);
+          const result = await onDecide(item.approvalId, option.optionId);
+          if (result === null || result === void 0) setDeciding(false);
+        },
         children: option.name
       },
       option.optionId
@@ -1259,12 +1280,19 @@ function Composer({ thread: thread2, draft, attachments, onSend, onCancel, onPol
   const archived = thread2.status === "archived";
   const [mention, setMention] = useState2(null);
   const fileRef = useRef(null);
-  const submit = () => {
+  const [sending, setSending] = useState2(false);
+  const submit = async () => {
     const text = (draft ?? "").trim();
     const pathAtts = (attachments ?? []).filter((a) => typeof a.path === "string");
     const imgAtts = (attachments ?? []).filter((a) => typeof a.data === "string");
     const full = text + (pathAtts.length > 0 ? "\n" + pathAtts.map((a) => "@" + a.path).join("\n") : "");
-    if ((text !== "" || (attachments ?? []).length > 0) && !running && !archived) onSend(full, imgAtts);
+    if (text === "" && (attachments ?? []).length === 0 || running || archived || sending) return;
+    setSending(true);
+    try {
+      await onSend(full, imgAtts);
+    } finally {
+      setSending(false);
+    }
   };
   const readFiles = (files) => {
     for (const file of Array.from(files ?? [])) {
@@ -1455,7 +1483,7 @@ function Composer({ thread: thread2, draft, attachments, onSend, onCancel, onPol
           }
         ),
         /* @__PURE__ */ jsx("span", { className: "adeck-spacer" }),
-        running ? /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", onClick: onCancel, icon: /* @__PURE__ */ jsx("svg", { width: "12", height: "12", viewBox: "0 0 16 16", "aria-hidden": "true", children: /* @__PURE__ */ jsx("rect", { x: "3", y: "3", width: "10", height: "10", rx: "2", fill: "currentColor" }) }), children: t2("composer.cancel") }) : /* @__PURE__ */ jsx(Button, { variant: "primary", size: "sm", disabled: archived || (draft ?? "").trim() === "", onClick: submit, icon: /* @__PURE__ */ jsx("svg", { width: "12", height: "12", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx("path", { d: "M8 13 V3 M4 7 l4 -4 4 4" }) }), children: t2("composer.send") })
+        running ? /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", onClick: onCancel, icon: /* @__PURE__ */ jsx("svg", { width: "12", height: "12", viewBox: "0 0 16 16", "aria-hidden": "true", children: /* @__PURE__ */ jsx("rect", { x: "3", y: "3", width: "10", height: "10", rx: "2", fill: "currentColor" }) }), children: t2("composer.cancel") }) : /* @__PURE__ */ jsx(Button, { variant: "primary", size: "sm", disabled: archived || sending || (draft ?? "").trim() === "", onClick: submit, icon: /* @__PURE__ */ jsx("svg", { width: "12", height: "12", viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ jsx("path", { d: "M8 13 V3 M4 7 l4 -4 4 4" }) }), children: t2("composer.send") })
       ] })
     ] })
   ] });
@@ -2207,7 +2235,7 @@ function KeybindingsDialog({ keymap, defaults, onRebind, onReset, onClose, t: t2
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [capturing, onRebind]);
-  const ids = ["palette", "newThread", "toggleRight", "toggleLeft", "term"];
+  const ids = ["palette", "newThread", "toggleRight", "toggleLeft", "term", "archiveThread", "deleteThread"];
   return /* @__PURE__ */ jsx(
     Modal,
     {
@@ -2448,6 +2476,12 @@ function NewThreadDialog({ repos, agents, threads, initialRepo, initialTask, onC
   const [creating, setCreating] = useState2(false);
   const agentModes = agents.find((a) => a.id === agentId)?.modes ?? (threads ?? []).find((th) => th.agentId === agentId && th.modes != null)?.modes ?? null;
   useEffect(() => {
+    setBase("");
+  }, [effectiveRepo]);
+  useEffect(() => {
+    setMode("");
+  }, [agentId]);
+  useEffect(() => {
     if (effectiveRepo === "" || !worktree) {
       setBranches(null);
       return;
@@ -2470,9 +2504,12 @@ function NewThreadDialog({ repos, agents, threads, initialRepo, initialTask, onC
       return;
     }
     setCreating(true);
-    const body = await onCreate({ repoPath: effectiveRepo, agentId, task, title: title || void 0, worktree: worktree && !nonGit, base: base || void 0, policy, mode: mode || void 0 });
-    setCreating(false);
-    if (body === null) setError(t2("toast.failed"));
+    try {
+      const body = await onCreate({ repoPath: effectiveRepo, agentId, task, title: title || void 0, worktree: worktree && !nonGit, base: base || void 0, policy, mode: mode || void 0 });
+      if (body === null) setError(t2("toast.failed"));
+    } finally {
+      setCreating(false);
+    }
   };
   return /* @__PURE__ */ jsx(
     Modal,
@@ -2495,8 +2532,7 @@ function NewThreadDialog({ repos, agents, threads, initialRepo, initialTask, onC
               value: effectiveRepo,
               onChange: setRepoPath,
               options: [{ value: "", label: t2("dialog.repoPick") }, ...repoList.map((r) => ({ value: r.path, label: r.name + " \xB7 " + r.path })), ...(liveRepos?.suggestions ?? []).map((p) => ({ value: p, label: p }))]
-            },
-            dataLens
+            }
           ),
           /* @__PURE__ */ jsxs("div", { className: "adeck-git-row", style: { marginTop: 2 }, children: [
             /* @__PURE__ */ jsx("input", { className: "adeck-input", placeholder: t2("repos.placeholder"), value: newRepo, onChange: (event) => setNewRepo(event.target.value) }),
@@ -2598,9 +2634,9 @@ function HandoffDialog({ thread: thread2, agents, onClose, onHandoff, t: t2 }) {
     }
   );
 }
-function ConfirmDeleteDialog({ thread: thread2, onClose, onConfirm, onArchive, t: t2 }) {
+function ConfirmDeleteDialog({ thread: thread2, diff, onClose, onConfirm, onArchive, t: t2 }) {
   const [removeWorktree, setRemoveWorktree] = useState2(false);
-  return /* @__PURE__ */ jsx(
+  return /* @__PURE__ */ jsxs(
     Modal,
     {
       open: true,
@@ -2615,15 +2651,19 @@ function ConfirmDeleteDialog({ thread: thread2, onClose, onConfirm, onArchive, t
           onArchive();
           onClose();
         }, children: t2("thread.archiveInstead") }),
-        /* @__PURE__ */ jsx(Button, { variant: "outline", "data-danger": "true", onClick: () => {
+        /* @__PURE__ */ jsx(Button, { variant: "outline", "data-danger": "true", disabled: thread2.status === "running" || thread2.status === "starting", onClick: () => {
           onConfirm(!removeWorktree);
           onClose();
         }, children: t2("thread.remove") })
       ] }),
-      children: thread2.worktree !== null && /* @__PURE__ */ jsxs("label", { className: "adeck-check", children: [
-        /* @__PURE__ */ jsx("input", { type: "checkbox", checked: removeWorktree, onChange: (event) => setRemoveWorktree(event.target.checked) }),
-        t2("thread.removeWorktree")
-      ] })
+      children: [
+        (thread2.status === "running" || thread2.status === "starting") && /* @__PURE__ */ jsx("div", { className: "adeck-error-row", children: t2("delete.runningWarning") }),
+        (diff?.files?.length ?? 0) + (diff?.untracked?.length ?? 0) > 0 && /* @__PURE__ */ jsx("div", { className: "adeck-error-row", children: t2("delete.dirtyWarning").replace("{n}", String((diff?.files?.length ?? 0) + (diff?.untracked?.length ?? 0))) }),
+        thread2.worktree !== null && /* @__PURE__ */ jsxs("label", { className: "adeck-check", children: [
+          /* @__PURE__ */ jsx("input", { type: "checkbox", checked: removeWorktree, onChange: (event) => setRemoveWorktree(event.target.checked) }),
+          t2("thread.removeWorktree")
+        ] })
+      ]
     }
   );
 }
@@ -2634,7 +2674,9 @@ function ToastStack({ toasts, onDismiss, onSnooze, t: t2 }) {
   useEffect(() => {
     if ((toasts ?? []).length === 0) return;
     const timer = setTimeout(() => {
-      for (const x of toasts) onDismiss(x.id);
+      for (const x of toasts) {
+        if (x.tone !== "error") onDismiss(x.id);
+      }
     }, 5e3);
     return () => clearTimeout(timer);
   }, [toasts, onDismiss]);
@@ -2642,6 +2684,10 @@ function ToastStack({ toasts, onDismiss, onSnooze, t: t2 }) {
   return /* @__PURE__ */ jsxs("div", { className: "adeck-toast-stack", children: [
     toasts.map((x) => /* @__PURE__ */ jsxs("div", { className: "adeck-toast", "data-tone": x.tone, children: [
       /* @__PURE__ */ jsx("span", { children: x.text }),
+      x.action !== void 0 && /* @__PURE__ */ jsx("button", { className: "adeck-toast-action", onClick: () => {
+        x.action.run();
+        onDismiss(x.id);
+      }, children: x.action.label }),
       /* @__PURE__ */ jsx("button", { className: "adeck-toast-x", "aria-label": t2("toast.dismiss"), onClick: () => onDismiss(x.id), children: "\xD7" })
     ] }, x.id)),
     /* @__PURE__ */ jsx("button", { className: "adeck-toast-snooze", onClick: () => onSnooze(10), children: t2("toast.snooze") })
@@ -2794,7 +2840,7 @@ function DeckPage(props) {
   const rootRef = useRef2(null);
   const swipeRef = useRef2(null);
   const [compact, setCompact] = useState3(false);
-  const keyDefaults = { palette: "Cmd+Shift+K", newThread: "Cmd+Shift+N", toggleRight: "Cmd+Shift+R", toggleLeft: "Cmd+Shift+L", term: "Cmd+Shift+T" };
+  const keyDefaults = { palette: "Cmd+Shift+K", newThread: "Cmd+Shift+N", toggleRight: "Cmd+Shift+R", toggleLeft: "Cmd+Shift+L", term: "Cmd+Shift+T", archiveThread: "Backspace", deleteThread: "Cmd+Backspace" };
   useEffect2(() => {
     try {
       localStorage.setItem("adeck-keymap", JSON.stringify(keymap));
@@ -2830,11 +2876,13 @@ function DeckPage(props) {
         event.preventDefault();
         props.setRightOpen(true);
         props.setRightTab("term");
-      } else if (thread2 !== null && !(event.target instanceof HTMLElement && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA"))) {
-        if (event.key === "Delete" || event.key === "Backspace") {
+      } else if (thread2 !== null && !(event.target instanceof HTMLElement && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA" || event.target.tagName === "SELECT" || event.target.isContentEditable))) {
+        if (combo === bind("deleteThread")) {
           event.preventDefault();
-          if (event.metaKey || event.ctrlKey) props.openConfirmDelete();
-          else if (thread2.status === "archived") props.unarchive(thread2.id);
+          props.openConfirmDelete();
+        } else if (combo === bind("archiveThread")) {
+          event.preventDefault();
+          if (thread2.status === "archived") props.unarchive(thread2.id);
           else props.archive(thread2.id);
         }
       }
@@ -2842,6 +2890,9 @@ function DeckPage(props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [props, keymap, rightOpen, thread2]);
+  useEffect2(() => {
+    setTerm({ text: "", offset: 0, running: false, error: false });
+  }, [thread2?.id]);
   useEffect2(() => {
     if (rightTab !== "term" || thread2 === null) return;
     let alive = true;
@@ -2921,6 +2972,14 @@ function DeckPage(props) {
       ] }),
       /* @__PURE__ */ jsx2("span", { className: "adeck-sub", children: t2("header.subtitle") }),
       /* @__PURE__ */ jsx2("span", { className: "adeck-spacer" }),
+      approvals.length > 0 && /* @__PURE__ */ jsxs2("button", { className: "adeck-stat adeck-approval-stat", onClick: () => {
+        props.selectThread(approvals[0].threadId);
+        setTimeout(() => document.getElementById("approval-" + approvals[0].id)?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
+      }, children: [
+        /* @__PURE__ */ jsx2("b", { children: approvals.length }),
+        " ",
+        t2("header.pendingApprovals")
+      ] }),
       runningCount > 0 && /* @__PURE__ */ jsxs2("span", { className: "adeck-stat", children: [
         /* @__PURE__ */ jsx2("b", { children: runningCount }),
         " ",
@@ -3013,10 +3072,14 @@ function DeckPage(props) {
         }
       ),
       /* @__PURE__ */ jsx2("main", { className: "adeck-center", onTouchStart: (event) => {
-        swipeRef.current = event.touches[0].clientX;
+        const t3 = event.touches[0];
+        swipeRef.current = { x: t3.clientX, y: t3.clientY, edge: t3.clientX < 28 || t3.clientX > window.innerWidth - 28 };
       }, onTouchEnd: (event) => {
-        const dx = event.changedTouches[0].clientX - (swipeRef.current ?? 0);
-        if (Math.abs(dx) > 80) props.goHistory(dx < 0 ? 1 : -1);
+        const start = swipeRef.current;
+        if (start?.edge !== true) return;
+        const dx = event.changedTouches[0].clientX - start.x;
+        const dy = event.changedTouches[0].clientY - start.y;
+        if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) props.goHistory(dx < 0 ? 1 : -1);
       }, children: thread2 === null ? /* @__PURE__ */ jsx2(EmptyState, { agents, onNewThread: () => props.openNewThread(), onRefreshAgents: props.refreshAgents, t: t2 }) : /* @__PURE__ */ jsxs2(Fragment3, { children: [
         /* @__PURE__ */ jsxs2("div", { className: "adeck-thread-head", children: [
           /* @__PURE__ */ jsx2(AgentGlyph, { agent: thread2.agentId, size: 18 }),
@@ -3145,7 +3208,8 @@ function DeckPage(props) {
               onPush: () => runGit("push", () => props.push(thread2.id)),
               onPr: (body) => runGit("pr", () => props.openPr(thread2.id, body)),
               t: t2
-            }
+            },
+            thread2.id
           ) : rightTab === "term" ? /* @__PURE__ */ jsx2(
             TerminalPanel,
             {
@@ -3190,8 +3254,7 @@ function DeckPage(props) {
         loadBranches: props.loadBranches,
         loadRepos: props.loadRepos,
         t: t2
-      },
-      "nt-" + (repos?.registered?.length ?? 0) + "-" + threads.length
+      }
     ),
     dialog?.kind === "handoff" && thread2 !== null && /* @__PURE__ */ jsx2(
       HandoffDialog,
@@ -3207,6 +3270,7 @@ function DeckPage(props) {
       ConfirmDeleteDialog,
       {
         thread: thread2,
+        diff,
         onClose: props.closeDialog,
         onConfirm: (keepWorktree) => props.remove(thread2.id, keepWorktree),
         onArchive: () => props.archive(thread2.id),
@@ -3343,8 +3407,7 @@ function DeckPage(props) {
         onRemove: props.removeRepo,
         browse: props.browse,
         t: t2
-      },
-      "ws-" + (repos?.registered?.length ?? 0) + "-" + threads.length
+      }
     ),
     paletteOpen && /* @__PURE__ */ jsx2(
       CommandPalette,
@@ -3400,6 +3463,7 @@ var en = {
   "threads.title": "Threads",
   "threads.archived": "Archived",
   "threads.empty": "No threads yet.",
+  "threads.archivedGroup": "Archived",
   "threads.filter": "Filter threads\u2026",
   "threads.noMatch": "No threads match the filter.",
   "error.endpointHint": "The agent's model endpoint failed to connect. Check that CLI's own model config and network; the deck only drives the agent.",
@@ -3420,6 +3484,7 @@ var en = {
   "composer.archived": "This thread is archived. Unarchive it to continue.",
   "approval.title": "Permission required",
   "approval.pending": "Waiting for your decision",
+  "approval.truncated": "\n\u2026 (truncated)",
   "approval.decided": "Decided",
   "approval.cancelled": "Cancelled",
   "approval.auto": "Auto-approved by policy",
@@ -3602,6 +3667,8 @@ var en = {
   "keys.toggleRight": "Toggle changes panel",
   "keys.toggleLeft": "Toggle thread list",
   "keys.term": "Focus terminal",
+  "keys.archiveThread": "Archive / unarchive thread",
+  "keys.deleteThread": "Delete thread (confirm)",
   "dsh.title": "Handoff from DSH session",
   "dsh.subtitle": "Seed a deck thread from a real DSH conversation (read-only).",
   "dsh.search": "Search DSH sessions\u2026",
@@ -3656,6 +3723,8 @@ var en = {
   "thread.remove": "Delete thread",
   "thread.removeWorktree": "Also remove the worktree and branch",
   "thread.archiveInstead": "Archive instead",
+  "delete.runningWarning": "This thread is running. Deleting will interrupt it.",
+  "delete.dirtyWarning": "Worktree has {n} uncommitted files. They will be lost if deleted.",
   "thread.handoff": "Hand off to another agent",
   "thread.handoffNote": "Handoff note (optional)",
   "thread.handoffStart": "Hand off",
@@ -3677,6 +3746,11 @@ var en = {
   "dialog.taskRequired": "Enter a task first.",
   "dialog.repoRequired": "Choose a repository first.",
   "toast.failed": "Operation failed",
+  "toast.approvalWaiting": "Approval waiting",
+  "toast.archiveRunning": "Stop the running turn before archiving",
+  "toast.forkRunning": "Stop the running turn before forking",
+  "toast.view": "View",
+  "toast.undo": "Undo",
   "toast.threadCreated": "Thread started",
   "toast.archived": "Thread archived",
   "toast.unarchived": "Thread unarchived",
@@ -3699,6 +3773,7 @@ var en = {
   "composer.hint": "Enter to send",
   "composer.hintFull": "Enter to send \xB7 Shift+Enter for newline",
   "header.running": "running",
+  "header.pendingApprovals": "pending approval",
   "menu.label": "Thread actions"
 };
 

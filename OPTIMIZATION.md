@@ -280,6 +280,17 @@ install-card/term-row 不 wrap。全部改响应式并加 scripts/audit-layout.m
 - live 验证：右键项、归档提示、Delete 切换、删除对话框默认保留 worktree
 - 防退化仍跑 layout guards + 36 render + smoke + edge
 
+## 多模型交叉 UX 评审与修复（2026-12-15，0.2.0）
+评审：Claude 实跑完整代码审查 + 两个独立子代理交叉复核；Codex/OpenCode 后端仅元数据告警无正文（如实记录）。
+P0：新建/工作区对话框计数 key 致填写中 remount 清空 → 移除 key 与 Select dataLens key。
+严重逻辑：fork 成功路径 actions.selectThread 不存在 → actions.select；rollback 失败先报成功 → guard 统一成功才提示。
+交互：审批全局 toast+查看定位卡片+header 计数；审批卡 pending 防重/失败复位/截断标记/allow_always 降级；
+归档 Undo、归档/取消归档折叠组、running/starting 归档/分叉拦截、删除 running/dirty 警示+禁用+host 守卫；
+fork busy+running 拦截、swipe 仅边缘且水平主导、snooze 不吞 error 且错误常驻、toast action/静态布局；
+新建表单 base/mode 切换清空+creating finally、API 异常归一化、composer sending、终端按线程重置、
+ChangesPanel key=thread.id 防 PR 串值、窄屏右栏 overlay 可展开（不再 display:none）、快捷键面板补归档/删除。
+测试：layout guards 11 + render 36 + host 11 + smoke 27 + edge 33 全绿。
+
 ## 回归
 
 构建门禁 16 + 单元 10 + 渲染 9 + 冒烟 24 + 边界 13 = 72 项断言全绿；host-v4 在线（免重启加载）

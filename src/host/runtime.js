@@ -610,6 +610,7 @@ export class DeckRuntime {
 
   async remove(id, { removeWorktree = true } = {}) {
     const thread = this.threadOrThrow(id)
+    if (thread.status === 'running' || thread.status === 'starting') throw new DeckError('cancel the running turn before deleting')
     await this.disposeConnection(id)
     this.cancelApprovals(id, 'removed')
     await this.git.deleteCheckpoints(thread.repoPath, id).catch(() => {})

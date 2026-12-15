@@ -118,7 +118,7 @@ export function DeckPage(props) {
   const rootRef = useRef(null)
   const swipeRef = useRef(null)
   const [compact, setCompact] = useState(false)
-  const keyDefaults = { palette: 'Cmd+Shift+K', newThread: 'Cmd+Shift+N', toggleRight: 'Cmd+Shift+R', toggleLeft: 'Cmd+Shift+L', term: 'Cmd+Shift+T' }
+  const keyDefaults = { palette: 'Cmd+Shift+K', newThread: 'Cmd+Shift+N', toggleRight: 'Cmd+Shift+R', toggleLeft: 'Cmd+Shift+L', term: 'Cmd+Shift+T', archiveThread: 'Backspace', deleteThread: 'Cmd+Backspace' }
   useEffect(() => {
     try { localStorage.setItem('adeck-keymap', JSON.stringify(keymap)) } catch { /* storage unavailable */ }
   }, [keymap])
@@ -140,11 +140,13 @@ export function DeckPage(props) {
       else if (combo === bind('toggleRight')) { event.preventDefault(); props.setRightOpen(!rightOpen) }
       else if (combo === bind('toggleLeft')) { event.preventDefault(); props.toggleLeft() }
       else if (combo === bind('term')) { event.preventDefault(); props.setRightOpen(true); props.setRightTab('term') }
-      else if (thread !== null && !(event.target instanceof HTMLElement && (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA'))) {
-        if (event.key === 'Delete' || event.key === 'Backspace') {
+      else if (thread !== null && !(event.target instanceof HTMLElement && (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA' || event.target.tagName === 'SELECT' || event.target.isContentEditable))) {
+        if (combo === bind('deleteThread')) {
           event.preventDefault()
-          if (event.metaKey || event.ctrlKey) props.openConfirmDelete()
-          else if (thread.status === 'archived') props.unarchive(thread.id)
+          props.openConfirmDelete()
+        } else if (combo === bind('archiveThread')) {
+          event.preventDefault()
+          if (thread.status === 'archived') props.unarchive(thread.id)
           else props.archive(thread.id)
         }
       }
@@ -152,6 +154,9 @@ export function DeckPage(props) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [props, keymap, rightOpen, thread])
+  useEffect(() => {
+    setTerm({ text: '', offset: 0, running: false, error: false })
+  }, [thread?.id])
   useEffect(() => {
     if (rightTab !== 'term' || thread === null) return
     let alive = true
@@ -209,6 +214,7 @@ export function DeckPage(props) {
         </span>
         <span className="adeck-sub">{t('header.subtitle')}</span>
         <span className="adeck-spacer" />
+        {approvals.length > 0 && <button className="adeck-stat adeck-approval-stat" onClick={() => { props.selectThread(approvals[0].threadId); setTimeout(() => document.getElementById('approval-' + approvals[0].id)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350) }}><b>{approvals.length}</b> {t('header.pendingApprovals')}</button>}
         {runningCount > 0 && <span className="adeck-stat"><b>{runningCount}</b> {t('header.running')}</span>}
         <span className="adeck-conn">
           <span className="adeck-conn-dot" data-state={connection} />
@@ -254,7 +260,7 @@ export function DeckPage(props) {
             if (event.key === 'ArrowLeft') props.setLeftWidth(Math.max(220, leftWidth - 16))
             if (event.key === 'ArrowRight') props.setLeftWidth(Math.min(480, leftWidth + 16))
           }} />
-        <main className="adeck-center" onTouchStart={event => { swipeRef.current = event.touches[0].clientX }} onTouchEnd={event => { const dx = event.changedTouches[0].clientX - (swipeRef.current ?? 0); if (Math.abs(dx) > 80) props.goHistory(dx < 0 ? 1 : -1) }}>
+        <main className="adeck-center" onTouchStart={event => { const t = event.touches[0]; swipeRef.current = { x: t.clientX, y: t.clientY, edge: t.clientX < 28 || t.clientX > window.innerWidth - 28 } }} onTouchEnd={event => { const start = swipeRef.current; if (start?.edge !== true) return; const dx = event.changedTouches[0].clientX - start.x; const dy = event.changedTouches[0].clientY - start.y; if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) props.goHistory(dx < 0 ? 1 : -1) }}>
           {thread === null
             ? <EmptyState agents={agents} onNewThread={() => props.openNewThread()} onRefreshAgents={props.refreshAgents} t={t} />
             : (
@@ -337,6 +343,7 @@ export function DeckPage(props) {
             {rightTab === 'changes'
               ? (
                 <ChangesPanel
+                  key={thread.id}
                   thread={thread} diff={diff} loading={diffLoading} pr={pr} busy={gitBusy}
                   onRefresh={() => props.loadDiff(thread.id)}
                   onRange={range => props.loadDiffRange(thread.id, range)}
@@ -373,7 +380,7 @@ export function DeckPage(props) {
         )}
       </div>
       {dialog?.kind === 'new-thread' && (
-        <NewThreadDialog key={'nt-' + (repos?.registered?.length ?? 0) + '-' + threads.length} repos={repos} agents={agents} threads={threads} initialRepo={dialog?.repo ?? undefined} initialTask={dialog?.task ?? undefined} onClose={props.closeDialog}
+        <NewThreadDialog repos={repos} agents={agents} threads={threads} initialRepo={dialog?.repo ?? undefined} initialTask={dialog?.task ?? undefined} onClose={props.closeDialog}
           onCreate={props.createThread} onAddRepo={props.addRepo} loadBranches={props.loadBranches} loadRepos={props.loadRepos} t={t} />
       )}
       {dialog?.kind === 'handoff' && thread !== null && (
@@ -381,7 +388,7 @@ export function DeckPage(props) {
           onHandoff={(agentId, note) => props.handoff(thread.id, agentId, note)} t={t} />
       )}
       {dialog?.kind === 'confirm-delete' && thread !== null && (
-        <ConfirmDeleteDialog thread={thread} onClose={props.closeDialog}
+        <ConfirmDeleteDialog thread={thread} diff={diff} onClose={props.closeDialog}
           onConfirm={keepWorktree => props.remove(thread.id, keepWorktree)}
           onArchive={() => props.archive(thread.id)} t={t} />
       )}
@@ -445,7 +452,7 @@ export function DeckPage(props) {
           restoreConfig={props.restoreConfig} copyPath={props.copyPath} />
       )}
       {dialog?.kind === 'add-repo' && (
-        <WorkspaceDialog key={'ws-' + (repos?.registered?.length ?? 0) + '-' + threads.length} repos={repos} threads={threads} onClose={props.closeDialog} onAdd={props.addRepo} loadRepos={props.loadRepos}
+        <WorkspaceDialog repos={repos} threads={threads} onClose={props.closeDialog} onAdd={props.addRepo} loadRepos={props.loadRepos}
           onCreate={props.createWorkspace} onRemove={props.removeRepo} browse={props.browse} t={t} />
       )}
       {paletteOpen && (

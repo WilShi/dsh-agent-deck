@@ -82,9 +82,19 @@ export function apply(ctx) {
       case 'thread-removed':
         actions.removeThread(frame.threadId)
         break
-      case 'approvals':
+      case 'approvals': {
+        const previous = new Set(instance.getSnapshot().approvals.map(a => a.id))
         actions.setApprovals(frame.approvals)
+        for (const approval of frame.approvals) {
+          if (!previous.has(approval.id)) {
+            actions.pushToast({ text: t('toast.approvalWaiting') + ': ' + approval.title, tone: 'warn', action: { label: t('toast.view'), run: () => {
+              face.selectThread(approval.threadId)
+              setTimeout(() => document.getElementById('approval-' + approval.approvalId)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
+            } } })
+          }
+        }
         break
+      }
       case 'repos':
         actions.setRepos(frame.repos)
         break
@@ -141,6 +151,7 @@ export function apply(ctx) {
   const toast = (text, tone = 'info') => {
     actions.pushToast({ text, tone })
   }
+  const forkBusy = new Set()
   const guard = async (fn, okText) => {
     const result = await fn()
     if (!result.ok) { toast(result.body?.error ?? t('toast.failed'), 'error'); return null }
@@ -195,16 +206,21 @@ export function apply(ctx) {
       if (body !== null) { actions.setComposer(id, ''); actions.clearAttachments(id) }
       return body
     },
-    rollback: (id, turn) => guard(async () => {
-      const body = await api.rollback(id, turn)
-      if (body !== null) { void loadDiff(id); toast(t('rollback.done'), 'ok') }
+    rollback: (id, turn) => guard(() => api.rollback(id, turn), t('rollback.done')).then(body => {
+      if (body !== null) void loadDiff(id)
       return body
     }),
-    fork: id => guard(async () => {
+    fork: id => {
+      if (forkBusy.has(id)) return Promise.resolve(null)
+      const th = instance.getSnapshot().threads.find(x => x.id === id)
+      if (th?.status === 'running' || th?.status === 'starting') { toast(t('toast.forkRunning'), 'error'); return Promise.resolve(null) }
+      forkBusy.add(id)
+      return guard(async () => {
       const body = await api.fork(id)
-      if (body !== null) { actions.selectThread(body.thread.id); void loadHistory(body.thread.id); toast(t('fork.done'), 'ok') }
+      if (body !== null) { actions.select(body.thread.id); void loadHistory(body.thread.id); toast(t('fork.done'), 'ok') }
       return body
-    }),
+      }).finally(() => forkBusy.delete(id))
+    },
     listFiles: (id, query) => api.files(id, query).then(result => (result.ok ? result.body : { files: [] })),
     setPaletteOpen: open => actions.setPaletteOpen(open),
     setDialog: dialog => actions.setDialog(dialog),
@@ -226,7 +242,20 @@ export function apply(ctx) {
     toggleLeft: () => actions.setLeftOpen(!instance.getSnapshot().leftOpen),
     setRightOpen: open => actions.setRightOpen(open),
     decide: (approvalId, optionId) => guard(() => api.decide(approvalId, optionId)),
-    archive: id => guard(() => api.archive(id), t('toast.archived')),
+    archive: id => {
+      const th = instance.getSnapshot().threads.find(x => x.id === id)
+      if (th?.status === 'running' || th?.status === 'starting') { toast(t('toast.archiveRunning'), 'error'); return Promise.resolve(null) }
+      return guard(async () => {
+        const result = await api.archive(id)
+        if (result.ok) {
+          actions.pushToast({
+            text: t('toast.archived'), tone: 'info',
+            action: { label: t('toast.undo'), run: () => { void api.unarchive(id).then(() => actions.pushToast({ text: t('toast.unarchived'), tone: 'ok' })) } },
+          })
+        }
+        return result
+      })
+    },
     unarchive: id => guard(() => api.unarchive(id), t('toast.unarchived')),
     remove: (id, keepWorktree) => guard(() => api.remove(id, keepWorktree), t('toast.removed')),
     handoff: (id, agentId, note) => guard(() => api.handoff(id, agentId, note), t('toast.handoffStarted')),
