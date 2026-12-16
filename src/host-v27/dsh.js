@@ -7,7 +7,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 
-const PROJ_DIR = join(homedir(), '.dsh', 'storages', 'session_projcache', 'sessions')
+const DSH_HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+const PROJ_DIR = join(DSH_HOME, 'storages', 'session_projcache', 'sessions')
 
 function readProj(file) {
   try {
@@ -16,7 +17,8 @@ function readProj(file) {
     const rows = rec.rows ?? {}
     const id = file.split('/').pop().replace(/\.json$/, '')
     const title = rows.title?.val ?? null
-    const cwd = rec.identity?.cwd ?? rows.workingDirectory?.val?.cwd ?? null
+    const wd = rows.workingDirectory?.val
+    const cwd = rec.identity?.cwd ?? (typeof wd === 'string' ? wd : wd?.cwd) ?? null
     const turns = rows.sessionStats?.val?.turns ?? null
     const outline = (rows.turnOutline?.val?.turns ?? []).slice(-6).map(t => ({
       turn: t.turn, prompt: String(t.prompt ?? '').slice(0, 160), response: String(t.response ?? '').slice(0, 200),

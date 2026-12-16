@@ -25,13 +25,15 @@ Claude Code、Codex、Kimi Code，以及任何 ACP（Agent Client Protocol）age
 
 ## DSH 版本兼容
 
-`engines.dsh: >=0.1.5-rc.3 <0.3.0-0`。符号审计覆盖 0.1.5-rc.3 → 0.2.3-alpha.4；
-运行时全量实测于 0.2.2-rc.5。可选服务（MCP/凭据/clientModules/inputTriggers）缺失时自动降级。
-明细见 [docs/COMPAT.md](docs/COMPAT.md)。
+`engines.dsh: >=0.1.5-rc.3 <0.4.0-0`。符号审计覆盖 0.1.5-rc.3 → 0.2.3-alpha.4 与 0.3.0-rc.2；
+运行时全量实测于 0.2.2-rc.5，0.3.0-rc.2 隔离环境实测（2026-12-16）。
+0.3.0 适配：`mcpManager.toClientConfig` 移除后的 MCP 桥配置回退、WebRoute `auth: 'required'` + admitted peer 鉴权、
+`connection.isAuthenticated` 移除、client module id 等；可选服务（MCP/凭据/clientModules/inputTriggers）缺失时自动降级。
+明细见 [docs/COMPAT.md](docs/COMPAT.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 环境要求
 
-- DSH 0.2.2-rc.5 版本线（desktop / web profile）
+- DSH 0.2.2-rc.5 或 0.3.0-rc.2（desktop / web profile）
 - Node ≥ 22（插件依赖已随目录安装）
 - 至少一个已安装并登录的 agent CLI：`claude` / `codex` / `kimi`
 - PR 功能需要 `gh` 已安装并登录（`gh auth login`）

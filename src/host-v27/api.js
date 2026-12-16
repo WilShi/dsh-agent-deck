@@ -11,6 +11,7 @@ import { DeckGitError } from './git.js'
 
 export const API_PREFIX = '/agent-deck/api'
 const SSE_HEARTBEAT_MS = 15000
+const CLIENT_MODULE_ID = '@wilshi/dsh-agent-deck'
 
 /**
  * Enforce same-origin for browser callers: an absent Origin header means a
@@ -74,6 +75,20 @@ function handleEvents(req, res, runtime) {
   })
 }
 
+/**
+ * True when a non-loopback caller reached this route with an authenticated
+ * DSH peer. 0.3.0 hands the admitted Peer to the route handler and no longer
+ * exposes connection.isAuthenticated; older hosts expose connection.admit.
+ */
+export function isRemoteAuthorized(req, connection, peer) {
+  if (peer !== undefined) return true
+  if (typeof connection?.isAuthenticated === 'function') return connection.isAuthenticated(req) === true
+  if (typeof connection?.admit === 'function') {
+    try { return connection.admit(req)?.peer !== undefined } catch { return false }
+  }
+  return false
+}
+
 /** True when the request comes from the local machine. */
 export function isLoopbackRequest(req) {
   const peer = req.socket?.remoteAddress ?? ''
@@ -87,12 +102,12 @@ export function isLoopbackRequest(req) {
  * @param {object} [connection] optional host connection service for remote auth
  */
 export function createApiHandler(runtime, config, connection) {
-  return async function handler(req, res) {
+  return async function handler(req, res, peer) {
     try {
       const url = new URL(req.url ?? '/', 'http://deck.local')
       const path = url.pathname.startsWith(API_PREFIX) ? url.pathname.slice(API_PREFIX.length) : url.pathname
       if (!isSameOrigin(req)) return sendJson(res, 403, { error: 'cross-origin request rejected', code: 'CROSS_ORIGIN' })
-      if (!isLoopbackRequest(req) && connection !== undefined && connection.isAuthenticated(req) !== true) {
+      if (!isLoopbackRequest(req) && connection !== undefined && !isRemoteAuthorized(req, connection, peer)) {
         return sendJson(res, 401, { error: 'authentication required for remote access', code: 'AUTH' })
       }
       const method = req.method ?? 'GET'
@@ -122,8 +137,10 @@ export function createApiHandler(runtime, config, connection) {
       if (method === 'GET' && path === '/debug/graph') {
         const modules = runtime.ctx.get('clientModules')
         if (modules === undefined) return sendJson(res, 200, { modules: false })
-        const row = (modules.graph()?.entries ?? modules.graph() ?? []).find?.(e => e.id === 'dsh-agent-deck')
-        return sendJson(res, 200, { rev: row?.rev ?? null, baseline: modules.artifactBaseline?.('dsh-agent-deck') ?? null, path: modules.clientPath?.('dsh-agent-deck') ?? null })
+        const entries = modules.graph?.()?.entries
+        const row = Array.isArray(entries) ? entries.find(e => e.id === CLIENT_MODULE_ID || e.id === 'dsh-agent-deck') : undefined
+        const id = row?.id ?? CLIENT_MODULE_ID
+        return sendJson(res, 200, { rev: row?.rev ?? null, baseline: modules.artifactBaseline?.(id) ?? null, path: modules.clientPath?.(id) ?? null })
       }
       if (method === 'GET' && path === '/remote/connections') return sendJson(res, 200, { connections: runtime.remotes.list() })
       if (method === 'POST' && path === '/remote/connections') {
@@ -146,13 +163,13 @@ export function createApiHandler(runtime, config, connection) {
         const manager = runtime.ctx.get('mcpManager')
         if (manager === undefined) throw new DeckError('mcpManager unavailable')
         const body = await readBody(req, config.maxBodyBytes)
-        return sendJson(res, 200, { tools: await listMcpTools(manager, body.server) })
+        return sendJson(res, 200, { tools: await listMcpTools(manager, body.server, runtime.ctx) })
       }
       if (method === 'POST' && path === '/mcp/call') {
         const manager = runtime.ctx.get('mcpManager')
         if (manager === undefined) throw new DeckError('mcpManager unavailable')
         const body = await readBody(req, config.maxBodyBytes)
-        return sendJson(res, 200, await callMcpReadOnly(manager, body.server, body.tool, body.args))
+        return sendJson(res, 200, await callMcpReadOnly(manager, body.server, body.tool, body.args, runtime.ctx))
       }
       if (method === 'GET' && path === '/credentials/describe') {
         const creds = runtime.ctx.get('credentials')

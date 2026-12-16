@@ -75,14 +75,15 @@ export function apply(ctx, config = {}) {
     }
   }, 'agent-deck: runtime')
   ctx.effect(
-    () => ctx.webServer.register({ kind: 'prefix', path: API_PREFIX, handler: createApiHandler(runtime, resolved, ctx.get('connection')) }),
+    // 0.3.0 WebRoutes default to auth 'required' (Connection admits via cookie); state it explicitly.
+    () => ctx.webServer.register({ kind: 'prefix', path: API_PREFIX, auth: 'required', handler: createApiHandler(runtime, resolved, ctx.get('connection')) }),
     'agent-deck: api route',
   )
   ctx.effect(() => registerDeckTools(ctx, runtime), 'agent-deck: tools')
   ctx.effect(() => {
     const modules = ctx.get('clientModules')
     if (modules !== undefined && typeof modules.rebuilt === 'function') {
-      try { modules.rebuilt('dsh-agent-deck') } catch { /* entry not loaded yet */ }
+      try { modules.rebuilt(pkg.name) } catch { /* entry not loaded yet */ }
     }
   }, 'agent-deck: refresh client artifact rev')
   ctx.effect(() => {
