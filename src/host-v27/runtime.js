@@ -28,6 +28,26 @@ function deriveTitle(task) {
   return (space > 24 ? cut.slice(0, space) : cut) + '…'
 }
 
+/**
+ * Resolve the directory a DSH workspace starts sessions in across workspace
+ * storage versions. DSH 0.4 (storage v3) removed `Workspace.path`: the
+ * directory now belongs to the workspace's default environment. 0.3 and
+ * earlier exposed it as the record's `path` field.
+ * @param {object} registry DSH workspaceRegistry service
+ * @param {object} workspace one entry returned by registry.list()
+ * @returns {string|null} absolute directory, or null when unavailable
+ */
+export function workspaceDirectory(registry, workspace) {
+  if (workspace === null || typeof workspace !== 'object') return null
+  if (typeof workspace.defaultEnvironmentId === 'string' && typeof registry?.environments?.mainDirectory === 'function') {
+    try {
+      const directory = registry.environments.mainDirectory(workspace.defaultEnvironmentId)
+      if (typeof directory === 'string' && directory !== '') return directory
+    } catch { /* environment missing: fall back for mixed/older records */ }
+  }
+  return typeof workspace.path === 'string' && workspace.path !== '' ? workspace.path : null
+}
+
 export class DeckRuntime {
   /** @param {object} ctx @param {object} config resolved plugin config */
   constructor(ctx, config) {
@@ -183,10 +203,19 @@ export class DeckRuntime {
 
   repoList() {
     const known = new Map(this.store.listRepos().map(r => [r.path, r]))
-    let suggestions = []
+    const suggestions = []
     try {
       const registry = this.ctx.get('workspaceRegistry')
-      if (registry !== undefined) suggestions = registry.list().map(w => w.path)
+      if (registry !== undefined && typeof registry.list === 'function') {
+        const seen = new Set()
+        for (const workspace of registry.list()) {
+          const directory = workspaceDirectory(registry, workspace)
+          if (directory !== null && !seen.has(directory)) {
+            seen.add(directory)
+            suggestions.push(directory)
+          }
+        }
+      }
     } catch { /* optional service */ }
     return { registered: [...known.values()], suggestions: suggestions.filter(p => !known.has(p)) }
   }

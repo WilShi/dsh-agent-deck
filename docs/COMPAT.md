@@ -14,8 +14,37 @@ Playwright 浏览器实测（2026-12-16，见下）。
 | 0.2.2-rc.5 | ✓ | ✓ | ✓ | ✓ | ✓ | **运行时全量实测** |
 | 0.2.3-alpha.1…4 | ✓ | ✓ | ✓ | ✓ | ✓ | 支持（符号在） |
 | 0.3.0-rc.2 | ✓ | ✓ | ✓ | ✓ | ✓ | **0.3 隔离实测**（见下） |
+| 0.4.0-rc.1 | ✓ | ✓ | ✓ | ✓ | ✓ | **0.4 隔离实测**（见下） |
 
-声明范围：`engines.dsh = ">=0.1.5-rc.3 <0.4.0-0"`（0.3.0 起覆盖 0.3.x；下界未变）。
+声明范围：`engines.dsh = ">=0.1.5-rc.3 <0.5.0-0"`（0.4.0 起覆盖 0.4.x；下界未变）。
+
+## 0.4.0-rc.1 适配（2026-12-27）
+
+背景：0.4.0-rc.1 的 `engines.dsh` 预检 + 0.3.0-rc.3 → 0.4.0-alpha.3 的 46 条升级指南逐项核对。
+本次仓库改动：`src/host-v27/runtime.js`（workspace 目录解析）、`src/client/deck-input-source.js`（新增）、
+`src/client/entry.jsx`（inputTriggers 接线）、`src/client/components.jsx`（MCP 状态 tone）、`tests/host/compat040.test.js`、
+`lib/client.js` 重建；版本 0.4.0 / acceptanceRev 20261227；`peerDependencies.@deepseek-ai/cordis` 放宽为 `>=4.1.0 <5.0.0`。
+
+| 0.4 变化 | 影响 | 适配 |
+|---|---|---|
+| workspace 存储 v3：`Workspace.path` 与 `Workspace.status()` 移除，目录移到默认环境 | `repoList` 的 `w.path` → `undefined`，`/api/repos` suggestions 实测变 `[null]` | 读 `registry.environments.mainDirectory(w.defaultEnvironmentId)`；旧 0.3 `.path` 回退；按目录去重；单条环境错误跳过 |
+| 0.4 input trigger 服务迁到 `@deepseek-ai/dsh-client-input-trigger`（标准 Web 组合仍含） | 旧 `ctx.get('inputTriggers')` 只注册 `#` lexicon 源：契约不符（缺 `candidates`）且 `#` 从不被 detect | 用 `ctx.inject(['inputTriggers'], …)` 可选挂载新 `@` 源（`candidates()` / `onPick()` → `{text}`）；不加硬依赖，0.3 旧服务同契约兼容 |
+| `McpConnectionStatus.state` 为 `connected` | MCP 对话框状态 chip 永远 warn | tone 判定改为 `connected` |
+| 其余 46 条 guide 项 | 未命中：不用 agentLoop.create / agentCarrier / parentAgentOptionsForDelegation / session/search / forge / timer / workspace-follow / workspace-files / transcript-width / scroll-marks / CUA / 等 | 全仓 host-v27 与 client grep 确认；`ctx.on` 未用第三参 bool |
+
+### 0.4.0-rc.1 实测（DSH_HOME=/tmp/dsh-040-agent-deck-home，profile desktop040，端口 63461）
+
+- `--dump-config`：err 无 `skipping profile bundle` / `disabling profile plugin`；dump 有 agent-deck 行。
+- `pluginManager/listPlugins`：`include:dsh-agent-deck` → `enabled:true, fiberPhase:"active"`。
+- `/state` / `/repos` suggestions：0.4 建出的默认工作区目录 `/Users/wilson/Documents/deepseek-harness/default-workspace`
+  （修前 `[null]`）；`/dsh/sessions` 读到 0.4 projcache 的 session（shape 未变）。
+- `/mcp/servers` → `agent-deck connected toolCount:6`；`/mcp/probe` → `ok:true`；`/mcp/tools`、`/mcp/call` 200
+  （`deck_list_threads` 经桥调用成功）；`/credentials/describe` 200；`/debug/graph` 返 rev。
+- git/subprocess：临时 git repo + 线程（worktree）创建成功；`/threads/<id>/files` 返回 `README.md`、`src/a.js`。
+- Playwright（隔离 headless Chrome，关闭 0.4 首次启动「开始使用」模态）：侧栏 Agent Deck 入口、主控制台、线程页、
+  新建线程弹窗（含新工作区候选路径）、命令面板、主题浅色切换正常；console 0 error / 0 warning。
+  DSH composer 键入 `@` → 出现 `deck` 候选组（README.md / src/a.js）→ 点选后 composer 文本为绝对路径。
+- 回归：`npm test` 21/21、`npm run test:client` 36/36、`node scripts/build-client.mjs && node scripts/verify-client.mjs` 全 PASS。
 
 ## 0.3.0-rc.2 适配（2026-12-16）
 
@@ -64,5 +93,6 @@ Playwright 浏览器实测（2026-12-16，见下）。
 
 ## 未覆盖与理由
 - 0.0.x / 0.1.0–0.1.4：primitives 缺 FileTypeIcon 等硬依赖；命名导入缺失会直接加载失败，不做降级 shim（收益低/风险高）
-- 0.3.0 只实测 0.3.0-rc.2（当前 0.3 线最新）；0.3 后续 rc / 正式版需复测
-- 多版本运行时全量实测未做；以符号审计 + 0.2.2-rc.5 全量实测 + 0.3.0-rc.2 隔离实测为准，如实标注
+- 0.3.0 只实测 0.3.0-rc.2（当前 0.3 线最新）；0.4.0 只实测 0.4.0-rc.1；后续 rc / 正式版需复测
+- 多版本运行时全量实测未做；以符号审计 + 0.2.2-rc.5 全量实测 + 0.3.0-rc.2 / 0.4.0-rc.1 隔离实测为准，如实标注
+- 0.4 `ctx.inject(['inputTriggers'])` 的可选挂载只在标准 Web 组合实测；去掉 input-trigger 的空组合未跑，但路径为可选注入，缺服务时页面照常加载的设计见代码

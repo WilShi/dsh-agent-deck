@@ -2202,7 +2202,7 @@ function McpDialog({ servers, onClose, onRestart, onProbe, t: t2 }) {
           /* @__PURE__ */ jsx("code", { className: "adeck-ws-row-path", children: s.configured ? t2("mcp.configured") : t2("mcp.runtime") })
         ] }),
         /* @__PURE__ */ jsxs("div", { className: "adeck-ws-row-side", children: [
-          /* @__PURE__ */ jsx("span", { className: "adeck-chip", "data-tone": s.status?.state === "running" ? "ok" : "warn", children: s.status?.state ?? "unknown" }),
+          /* @__PURE__ */ jsx("span", { className: "adeck-chip", "data-tone": s.status?.state === "connected" ? "ok" : "warn", children: s.status?.state ?? "unknown" }),
           /* @__PURE__ */ jsx(Button, { variant: "ghost", size: "sm", onClick: async () => setProbeResult(await onProbe(s.name)), children: t2("mcp.probe") }),
           /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", onClick: () => onRestart(s.name), children: t2("mcp.restart") })
         ] })

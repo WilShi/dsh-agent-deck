@@ -1289,7 +1289,7 @@ export function McpDialog({ servers, onClose, onRestart, onProbe, t }) {
               <code className="adeck-ws-row-path">{s.configured ? t('mcp.configured') : t('mcp.runtime')}</code>
             </div>
             <div className="adeck-ws-row-side">
-              <span className="adeck-chip" data-tone={s.status?.state === 'running' ? 'ok' : 'warn'}>{s.status?.state ?? 'unknown'}</span>
+              <span className="adeck-chip" data-tone={s.status?.state === 'connected' ? 'ok' : 'warn'}>{s.status?.state ?? 'unknown'}</span>
               <Button variant="ghost" size="sm" onClick={async () => setProbeResult(await onProbe(s.name))}>{t('mcp.probe')}</Button>
               <Button variant="outline" size="sm" onClick={() => onRestart(s.name)}>{t('mcp.restart')}</Button>
             </div>

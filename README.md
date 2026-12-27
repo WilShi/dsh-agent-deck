@@ -25,15 +25,20 @@ Claude Code、Codex、Kimi Code，以及任何 ACP（Agent Client Protocol）age
 
 ## DSH 版本兼容
 
-`engines.dsh: >=0.1.5-rc.3 <0.4.0-0`。符号审计覆盖 0.1.5-rc.3 → 0.2.3-alpha.4 与 0.3.0-rc.2；
-运行时全量实测于 0.2.2-rc.5，0.3.0-rc.2 隔离环境实测（2026-12-16）。
+`engines.dsh: >=0.1.5-rc.3 <0.5.0-0`。符号审计覆盖 0.1.5-rc.3 → 0.2.3-alpha.4、0.3.0-rc.2；
+运行时全量实测于 0.2.2-rc.5，0.3.0-rc.2 与 **0.4.0-rc.1** 隔离环境实测（2026-12-16 / 2026-12-27）。
+0.4.0 适配：`workspace` 存储 v3 移除 `Workspace.path` 后改用
+`workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` 解析 DSH 工作区（旧 `.path` 仍回退）；
+按 0.4 `InputTriggerSource` 契约重建 `@` 文件候选源（`candidates()` + `onPick()`，`ctx.inject` 可选挂载）；
+MCP `connected` 状态 tone 修正；`subprocess` / `webServer` / `tools` / `mcpManager` / `credentials` /
+`clientModules` / `slots` / `locale` / `theme` 接口逐项复核无变化。
 0.3.0 适配：`mcpManager.toClientConfig` 移除后的 MCP 桥配置回退、WebRoute `auth: 'required'` + admitted peer 鉴权、
 `connection.isAuthenticated` 移除、client module id 等；可选服务（MCP/凭据/clientModules/inputTriggers）缺失时自动降级。
 明细见 [docs/COMPAT.md](docs/COMPAT.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 环境要求
 
-- DSH 0.2.2-rc.5 或 0.3.0-rc.2（desktop / web profile）
+- DSH 0.4.0-rc.1（desktop / web profile）；0.2.2-rc.5 / 0.3.0-rc.2 兼容路径保留
 - Node ≥ 22（插件依赖已随目录安装）
 - 至少一个已安装并登录的 agent CLI：`claude` / `codex` / `kimi`
 - PR 功能需要 `gh` 已安装并登录（`gh auth login`）
@@ -76,7 +81,7 @@ Kimi 用原生 `kimi acp`（需要 Kimi 账号登录，`kimi login`）。
 - 数据：`~/.dsh/agent-deck/threads.json`、`repos.json`、`events/<id>.jsonl`（追加式事件日志，可审计）
 - 子进程经 DSH subprocess 服务：凭据清洗、受管进程组、退出兜底
 - API 仅同源（浏览器 Origin/Sec-Fetch 校验）；非浏览器调用（本机 curl）放行
-- 远程访问加固：非回环地址的请求必须携带有效 DSH 会话 cookie（connection.isAuthenticated），否则 401
+- 远程访问加固：非回环地址的请求必须携带有效 DSH 会话身份（0.4 由 admitted peer 提供；旧版回退 connection.isAuthenticated / connection.admit），否则 401
 - 插件不接触你的模型密钥；agent 登录态留在各 CLI 自己的目录
 
 ## 已知限制

@@ -8,6 +8,7 @@ import { createDeckStore } from './store.js'
 import { api, openEventStream } from './api.js'
 import { en, zh, NS } from './locale.js'
 import { injectStyles } from './styles.js'
+import { createDeckFileSource } from './deck-input-source.js'
 import { DeckPage } from './DeckPage.jsx'
 
 export const name = '@wilshi/dsh-agent-deck'
@@ -319,25 +320,26 @@ export function apply(ctx) {
     toast,
   }
 
-  let deckFileNames = []
-  ctx.effect(() => {
-    const triggers = ctx.get('inputTriggers')
+  // DSH 0.4 input-trigger contract: an `@` source with candidates() + onPick().
+  // The old lexicon/'#' source never satisfied the contract (0.2.2–0.4 all
+  // require candidates) and '#' is not a trigger character. ctx.inject keeps
+  // the hook optional: a composition without input-trigger still loads the
+  // deck page, and the source attaches whenever the service becomes ready.
+  const deckFileSource = createDeckFileSource({
+    api,
+    getSelectedThreadId: () => instance.getSnapshot().selectedThreadId,
+    getThread: id => instance.getSnapshot().threads.find(thread => thread.id === id) ?? null,
+  })
+  const attachDeckFileSource = scope => {
+    const triggers = scope.get?.('inputTriggers') ?? ctx.get('inputTriggers')
     if (triggers === undefined || typeof triggers.registerSource !== 'function') return
-    try {
-      return triggers.registerSource({
-        trigger: '#',
-        name: 'deck',
-        lexicon: () => {
-          const id = instance.getSnapshot().selectedThreadId
-          if (id !== null) void api.files(id, '').then(result => {
-            if (result.ok) deckFileNames = (result.body.files ?? []).map(f => f.path).slice(0, 200)
-          })
-          return deckFileNames
-        },
-        onPick: ({ candidate }) => ({ insert: typeof candidate === 'string' ? candidate : (candidate?.label ?? candidate?.name ?? '') }),
-      })
-    } catch { return undefined }
-  }, 'agent-deck: reverse mention source')
+    try { scope.effect(() => triggers.registerSource(deckFileSource), 'agent-deck: file trigger source') } catch { /* optional service */ }
+  }
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['inputTriggers'], attachDeckFileSource)
+  } else {
+    ctx.effect(() => attachDeckFileSource(ctx), 'agent-deck: file trigger source (legacy)')
+  }
   ctx.effect(
     () => ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main', key: PANEL_ID, locale: NS, store, inject: () => face,
